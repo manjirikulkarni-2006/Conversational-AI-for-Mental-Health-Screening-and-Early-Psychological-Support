@@ -15,6 +15,7 @@ from app.services.memory_service import (
 )
 from app.services.rag_service import RetrievedChunk, rag_service
 from app.services.safety_service import SafetyResult, safety_service
+from app.services.youtube_service import recommend_videos_for_chat
 
 logger = logging.getLogger(__name__)
 
@@ -380,9 +381,18 @@ class AIService:
                 "llm_error": llm_error,
             }
 
-        # 9 & 10. Recommendations & persistence
+        # 9 & 10. Recommendations (CBT/Screening + Contextual Videos) & persistence
         recent_assistant_texts = [h.content for h in history_rows if h.role == "assistant"]
         recommendations = _recommend_tools(cleaned_text, user_context, recent_assistant_texts)
+        video_recs = await recommend_videos_for_chat(
+            db=db,
+            user_id=user.id,
+            message_text=cleaned_text,
+            user_context=user_context,
+            recent_assistant_messages=recent_assistant_texts,
+            limit=2,
+        )
+        recommendations.extend(video_recs)
 
         assistant_msg = Message(
             conversation_id=conversation.id,

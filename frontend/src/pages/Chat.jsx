@@ -8,16 +8,20 @@ import {
   ChevronUp,
   ClipboardCheck,
   MessageSquarePlus,
+  Play,
+  PlaySquare,
   RefreshCw,
   Send,
   Sparkles,
   Trash2,
   User as UserIcon,
+  X,
 } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/common/UI';
 import { CrisisBanner } from '../components/common/CrisisBanner';
 import { chatService } from '../services/chatService';
+import { videoService } from '../services/videoService';
 import { getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
 
@@ -64,29 +68,101 @@ function SourceReferences({ sources }) {
   );
 }
 
-function RecommendationCards({ recommendations }) {
+function RecommendationCards({ recommendations, onWatchVideo }) {
   if (!recommendations || recommendations.length === 0) return null;
 
+  const toolRecs = recommendations.filter((r) => r.type !== 'video');
+  const videoRecs = recommendations.filter((r) => r.type === 'video');
+
   return (
-    <div className="mt-3 pt-2.5 border-t border-[#E5E1D8]/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-      {recommendations.map((rec) => {
-        const isExercise = rec.type === 'exercise';
-        const target = isExercise ? `/exercises/${rec.id}` : `/assessments?start=${rec.id}`;
-        return (
-          <Link
-            key={`${rec.type}-${rec.id}`}
-            to={target}
-            className="block rounded-xl p-3 bg-[#F0F5F2]/80 hover:bg-[#DFEAE3]/70 border border-[#C3D8CB] transition-colors"
-          >
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#375345]">
-              {isExercise ? <Sparkles className="h-3.5 w-3.5" /> : <ClipboardCheck className="h-3.5 w-3.5" />}
-              <span>{isExercise ? 'Suggested CBT Exercise' : 'Suggested Screening'}</span>
-            </div>
-            <p className="text-xs font-semibold text-[#222629] mt-1">{rec.title}</p>
-            <p className="text-[11px] text-[#5A626A] mt-0.5 leading-snug">{rec.reason}</p>
-          </Link>
-        );
-      })}
+    <div className="mt-3 pt-2.5 border-t border-[#E5E1D8]/80 space-y-2.5">
+      {toolRecs.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {toolRecs.map((rec) => {
+            const isExercise = rec.type === 'exercise';
+            const target = isExercise ? `/exercises/${rec.id}` : `/assessments?start=${rec.id}`;
+            return (
+              <Link
+                key={`${rec.type}-${rec.id}`}
+                to={target}
+                className="block rounded-xl p-3 bg-[#F0F5F2]/80 hover:bg-[#DFEAE3]/70 border border-[#C3D8CB] transition-colors"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#375345]">
+                  {isExercise ? <Sparkles className="h-3.5 w-3.5" /> : <ClipboardCheck className="h-3.5 w-3.5" />}
+                  <span>{isExercise ? 'Suggested CBT Exercise' : 'Suggested Screening'}</span>
+                </div>
+                <p className="text-xs font-semibold text-[#222629] mt-1">{rec.title}</p>
+                <p className="text-[11px] text-[#5A626A] mt-0.5 leading-snug">{rec.reason}</p>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
+      {videoRecs.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#55477B]">
+              <PlaySquare className="h-3.5 w-3.5" />
+              <span>Recommended Self-Help Videos</span>
+            </span>
+            <Link to="/videos" className="text-[11px] font-medium text-[#65558F] hover:underline">
+              Explore all videos →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {videoRecs.map((vid) => (
+              <div
+                key={`video-${vid.youtube_id || vid.id}`}
+                className="rounded-xl bg-white border border-[#D7CCE9] overflow-hidden flex flex-col"
+              >
+                <div className="relative aspect-video bg-[#EAE4F7]">
+                  <img
+                    src={vid.thumbnail_url}
+                    alt={vid.title}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                  {vid.duration_label && (
+                    <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-semibold">
+                      {vid.duration_label}
+                    </span>
+                  )}
+                </div>
+                <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[#222629] line-clamp-2">{vid.title}</p>
+                    <p className="text-[11px] text-[#5A626A] mt-0.5">{vid.channel_name}</p>
+                    {vid.description && (
+                      <p className="text-[11px] text-[#4C535A] mt-1 line-clamp-2 leading-snug">
+                        {vid.description}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onWatchVideo(vid)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#65558F] hover:bg-[#55477B] text-white text-[11px] font-semibold cursor-pointer"
+                    >
+                      <Play className="h-3 w-3" />
+                      <span>Watch Here</span>
+                    </button>
+                    <a
+                      href={vid.watch_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-medium text-[#65558F] hover:underline"
+                    >
+                      YouTube ↗
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -105,9 +181,21 @@ export default function Chat() {
   const [sending, setSending] = useState(false);
   const [lastFailedPrompt, setLastFailedPrompt] = useState('');
   const [chatError, setChatError] = useState('');
+  const [activeVideo, setActiveVideo] = useState(null);
 
   const bottomRef = useRef(null);
   const { showToast } = useToast();
+
+  const handleWatchVideo = async (vid) => {
+    setActiveVideo(vid);
+    if (vid.video_db_id) {
+      try {
+        await videoService.markWatched(vid.video_db_id);
+      } catch {
+        // Non-blocking watch tracking
+      }
+    }
+  };
 
   const loadConversations = async () => {
     setLoadingConvs(true);
@@ -373,7 +461,12 @@ export default function Chat() {
                     >
                       <p className="whitespace-pre-line">{msg.content}</p>
                       {!isUser && <SourceReferences sources={msg.sources} />}
-                      {!isUser && <RecommendationCards recommendations={msg.recommendations} />}
+                      {!isUser && (
+                        <RecommendationCards
+                          recommendations={msg.recommendations}
+                          onWatchVideo={handleWatchVideo}
+                        />
+                      )}
                       <div
                         className={`mt-1.5 text-[10px] ${
                           isUser ? 'text-white/75 text-right' : 'text-[#5A626A]'
@@ -464,6 +557,47 @@ export default function Chat() {
           </div>
         </Card>
       </div>
+
+      {activeVideo && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden border border-[#E5E1D8] shadow-xl">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[#E5E1D8]">
+              <div className="min-w-0 pr-3">
+                <h3 className="text-sm font-semibold text-[#222629] truncate">{activeVideo.title}</h3>
+                <p className="text-xs text-[#5A626A]">{activeVideo.channel_name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveVideo(null)}
+                className="p-1.5 rounded-lg text-[#5A626A] hover:bg-[#FAF9F6] cursor-pointer"
+                aria-label="Close video player"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="aspect-video bg-black">
+              <iframe
+                src={`${activeVideo.embed_url}?autoplay=1`}
+                title={activeVideo.title}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+            <div className="px-4 py-3 flex items-center justify-between bg-[#FAF9F6] text-xs">
+              <span className="text-[#5A626A]">{activeVideo.reason}</span>
+              <a
+                href={activeVideo.watch_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#65558F] hover:underline shrink-0 ml-3"
+              >
+                Open on YouTube ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

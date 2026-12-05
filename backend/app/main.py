@@ -5,14 +5,19 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
     assessments,
+    audio,
     auth,
     chat,
     dashboard,
+    emergency_contacts,
     exercises,
     memory,
     mood,
     progress,
+    reports,
+    therapists,
     users,
+    videos,
 )
 from app.core.config import get_settings
 from app.database.database import init_db
@@ -53,6 +58,11 @@ app.include_router(exercises.router, prefix=api_prefix)
 app.include_router(mood.router, prefix=api_prefix)
 app.include_router(progress.router, prefix=api_prefix)
 app.include_router(memory.router, prefix=api_prefix)
+app.include_router(emergency_contacts.router, prefix=api_prefix)
+app.include_router(videos.router, prefix=api_prefix)
+app.include_router(audio.router, prefix=api_prefix)
+app.include_router(reports.router, prefix=api_prefix)
+app.include_router(therapists.router, prefix=api_prefix)
 
 
 @app.get(f"{api_prefix}/health")

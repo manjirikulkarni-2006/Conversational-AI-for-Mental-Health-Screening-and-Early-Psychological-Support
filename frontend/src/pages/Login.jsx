@@ -26,9 +26,9 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
+      const signedInUser = await login(email.trim(), password);
       showToast('Welcome back to MindCare AI.', 'success');
-      navigate('/dashboard');
+      navigate(signedInUser?.role === 'therapist' ? '/therapist-dashboard' : '/dashboard');
     } catch (err) {
       setError(getErrorMessage(err, 'Unable to sign in. Please check your credentials.'));
     } finally {

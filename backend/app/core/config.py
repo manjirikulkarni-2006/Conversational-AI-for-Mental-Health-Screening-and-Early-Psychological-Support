@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     SAFETY_CLASSIFIER_MODEL: str = "martin-ha/toxic-comment-model"
     SAFETY_CLASSIFIER_THRESHOLD: float = 0.75
 
+    # Optional YouTube Data API v3 (falls back cleanly to curated videos when empty)
+    YOUTUBE_API_KEY: str = ""
+    YOUTUBE_SEARCH_ENABLED: bool = True
+
+    # Generated Therapy Reports & Audio Media Directories
+    REPORTS_DIR: str = str(BASE_DIR / "generated_reports")
+    MEDIA_AUDIO_DIR: str = str(BASE_DIR / "media" / "audio")
+
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),
         env_file_encoding="utf-8",

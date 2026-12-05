@@ -10,7 +10,7 @@ from app.core.security import (
     verify_password,
 )
 from app.database.database import get_db
-from app.database.models import User, UserConsentSetting, UserPreference
+from app.database.models import TherapistProfile, User, UserConsentSetting, UserPreference
 from app.schemas.auth import (
     TokenResponse,
     UserLoginRequest,
@@ -35,6 +35,7 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
         full_name=payload.full_name,
         email=normalized_email,
         hashed_password=hash_password(payload.password),
+        role=payload.role,
         is_active=True,
     )
     db.add(user)
@@ -51,6 +52,21 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
     )
     db.add(prefs)
     db.add(consent)
+
+    if payload.role == "therapist":
+        now = datetime.now(timezone.utc)
+        has_license = bool((payload.license_number or "").strip())
+        therapist_profile = TherapistProfile(
+            user_id=user.id,
+            qualifications=(payload.qualifications or "").strip(),
+            specializations=[s.strip() for s in (payload.specializations or []) if s and s.strip()],
+            license_number=(payload.license_number or "").strip() or None,
+            issuing_authority=(payload.issuing_authority or "").strip() or None,
+            verification_status="pending_review" if has_license else "unverified",
+            verification_submitted_at=now if has_license else None,
+        )
+        db.add(therapist_profile)
+
     db.commit()
     db.refresh(user)
 

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -11,6 +11,11 @@ class UserRegisterRequest(BaseModel):
     confirm_password: str = Field(..., min_length=8, max_length=128)
     privacy_consent: bool
     memory_enabled: bool = False
+    role: Literal["user", "therapist"] = "user"
+    qualifications: Optional[str] = Field(None, max_length=255)
+    specializations: Optional[List[str]] = None
+    license_number: Optional[str] = Field(None, max_length=100)
+    issuing_authority: Optional[str] = Field(None, max_length=150)
 
     @field_validator("full_name")
     @classmethod
@@ -45,6 +50,7 @@ class UserResponse(BaseModel):
     id: int
     full_name: str
     email: EmailStr
+    role: str = "user"
     is_active: bool
     created_at: datetime
 

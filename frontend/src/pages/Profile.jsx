@@ -3,10 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Brain,
   Download,
+  Edit3,
   Lock,
+  Phone,
+  PhoneCall,
   Plus,
   Save,
   Shield,
+  ShieldAlert,
   Trash2,
   User,
 } from 'lucide-react';
@@ -15,6 +19,7 @@ import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/c
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { profileService } from '../services/profileService';
+import { emergencyService } from '../services/emergencyService';
 import { getErrorMessage } from '../services/api';
 
 export default function Profile() {
@@ -26,6 +31,18 @@ export default function Profile() {
   const [prefs, setPrefs] = useState(null);
   const [memories, setMemories] = useState([]);
   const [newMemory, setNewMemory] = useState('');
+  const [contacts, setContacts] = useState([]);
+  const [editingContactId, setEditingContactId] = useState(null);
+  const [contactForm, setContactForm] = useState({
+    name: '',
+    relationship: '',
+    country_code: '+91',
+    primary_phone: '',
+    alternative_phone: '',
+    notes: '',
+    consent_confirmed: false,
+  });
+  const [savingContact, setSavingContact] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -37,14 +54,16 @@ export default function Profile() {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [prof, prefData, memData] = await Promise.all([
+      const [prof, prefData, memData, ecData] = await Promise.all([
         profileService.getProfile(),
         profileService.getPreferences(),
         profileService.getMemories(),
+        emergencyService.list(),
       ]);
       setProfileForm({ full_name: prof.full_name, email: prof.email });
       setPrefs(prefData);
       setMemories(memData.memories || []);
+      setContacts(ecData || []);
     } catch (err) {
       showToast(getErrorMessage(err, 'Failed to load profile settings.'), 'error');
     } finally {
@@ -134,6 +153,77 @@ export default function Profile() {
     }
   };
 
+  const resetContactForm = () => {
+    setEditingContactId(null);
+    setContactForm({
+      name: '',
+      relationship: '',
+      country_code: '+91',
+      primary_phone: '',
+      alternative_phone: '',
+      notes: '',
+      consent_confirmed: false,
+    });
+  };
+
+  const handleSaveContact = async (e) => {
+    e.preventDefault();
+    if (!contactForm.consent_confirmed) {
+      showToast('Please confirm consent before saving an emergency contact.', 'error');
+      return;
+    }
+    setSavingContact(true);
+    try {
+      const payload = {
+        name: contactForm.name.trim(),
+        relationship: contactForm.relationship.trim(),
+        country_code: contactForm.country_code.trim(),
+        primary_phone: contactForm.primary_phone.trim(),
+        alternative_phone: contactForm.alternative_phone.trim() || null,
+        notes: contactForm.notes.trim() || null,
+        consent_confirmed: true,
+      };
+      if (editingContactId) {
+        const updated = await emergencyService.update(editingContactId, payload);
+        setContacts((prev) => prev.map((c) => (c.id === editingContactId ? updated : c)));
+        showToast('Emergency contact updated.', 'success');
+      } else {
+        const created = await emergencyService.create(payload);
+        setContacts((prev) => [...prev, created]);
+        showToast('Emergency contact added privately.', 'success');
+      }
+      resetContactForm();
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Could not save emergency contact.'), 'error');
+    } finally {
+      setSavingContact(false);
+    }
+  };
+
+  const handleEditContact = (c) => {
+    setEditingContactId(c.id);
+    setContactForm({
+      name: c.name,
+      relationship: c.relationship,
+      country_code: c.country_code,
+      primary_phone: c.primary_phone,
+      alternative_phone: c.alternative_phone || '',
+      notes: c.notes || '',
+      consent_confirmed: Boolean(c.consent_confirmed),
+    });
+  };
+
+  const handleDeleteContact = async (id) => {
+    try {
+      await emergencyService.remove(id);
+      setContacts((prev) => prev.filter((c) => c.id !== id));
+      if (editingContactId === id) resetContactForm();
+      showToast('Emergency contact removed.', 'success');
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Could not delete emergency contact.'), 'error');
+    }
+  };
+
   const handleDeleteAccount = async () => {
     try {
       await profileService.deleteAccount();
@@ -158,7 +248,8 @@ export default function Profile() {
           <div className="flex flex-wrap gap-2">
             {[
               { id: 'profile', label: 'Profile Details', icon: User },
-              { id: 'privacy', label: 'Privacy & Preferences', icon: Shield },
+              { id: 'emergency', label: 'Emergency Contact', icon: Phone },
+              { id: 'privacy', label: 'Privacy & Consent', icon: Shield },
               { id: 'memory', label: 'Conversation Memory', icon: Brain },
             ].map((item) => {
               const Icon = item.icon;
@@ -249,6 +340,241 @@ export default function Profile() {
                   )}
                 </div>
               </Card>
+            </div>
+          )}
+
+          {tab === 'emergency' && (
+            <div className="space-y-6">
+              <Card className="border-[#D7CCE9] bg-[#F5F3FC]/40">
+                <div className="flex items-start gap-3">
+                  <div className="h-9 w-9 rounded-xl bg-[#EAE4F7] text-[#55477B] flex items-center justify-center shrink-0">
+                    <ShieldAlert className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold text-[#222629]">
+                      Private Emergency &amp; Guardian Contact
+                    </h2>
+                    <p className="text-xs text-[#5A626A] mt-1 leading-relaxed">
+                      Store trusted guardian or family contact numbers for your own quick calling access.
+                      These details are <strong>strictly private</strong>, hidden from therapists, and
+                      MindCare AI will <strong>never</strong> automatically call or notify anyone based on
+                      your AI chats or screening scores.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+
+              <Card>
+                <h3 className="text-sm font-semibold text-[#222629] mb-4">
+                  {editingContactId ? 'Edit Emergency Contact' : 'Add Emergency / Guardian Contact'}
+                </h3>
+                <form onSubmit={handleSaveContact} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-[#222629] mb-1">
+                        Contact Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={contactForm.name}
+                        onChange={(e) => setContactForm((p) => ({ ...p, name: e.target.value }))}
+                        placeholder="e.g., Sunita Kulkarni"
+                        className="w-full rounded-xl border border-[#E5E1D8] bg-[#FAF9F6] px-3.5 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#222629] mb-1">
+                        Relationship *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={contactForm.relationship}
+                        onChange={(e) =>
+                          setContactForm((p) => ({ ...p, relationship: e.target.value }))
+                        }
+                        placeholder="e.g., Mother, Guardian, Partner, Friend"
+                        className="w-full rounded-xl border border-[#E5E1D8] bg-[#FAF9F6] px-3.5 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-[#222629] mb-1">
+                        Country Code *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={contactForm.country_code}
+                        onChange={(e) =>
+                          setContactForm((p) => ({ ...p, country_code: e.target.value }))
+                        }
+                        placeholder="+91"
+                        className="w-full rounded-xl border border-[#E5E1D8] bg-[#FAF9F6] px-3.5 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#222629] mb-1">
+                        Primary Mobile Number *
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={contactForm.primary_phone}
+                        onChange={(e) =>
+                          setContactForm((p) => ({ ...p, primary_phone: e.target.value }))
+                        }
+                        placeholder="9876543210"
+                        className="w-full rounded-xl border border-[#E5E1D8] bg-[#FAF9F6] px-3.5 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#222629] mb-1">
+                        Alternative Number (Optional)
+                      </label>
+                      <input
+                        type="tel"
+                        value={contactForm.alternative_phone}
+                        onChange={(e) =>
+                          setContactForm((p) => ({ ...p, alternative_phone: e.target.value }))
+                        }
+                        placeholder="Optional backup number"
+                        className="w-full rounded-xl border border-[#E5E1D8] bg-[#FAF9F6] px-3.5 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#222629] mb-1">
+                      Personal Note (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={contactForm.notes}
+                      onChange={(e) => setContactForm((p) => ({ ...p, notes: e.target.value }))}
+                      placeholder="e.g., Available evenings after 6 PM"
+                      className="w-full rounded-xl border border-[#E5E1D8] bg-[#FAF9F6] px-3.5 py-2 text-sm"
+                    />
+                  </div>
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FAF9F6] border border-[#E5E1D8] text-xs text-[#222629] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={contactForm.consent_confirmed}
+                      onChange={(e) =>
+                        setContactForm((p) => ({ ...p, consent_confirmed: e.target.checked }))
+                      }
+                      className="mt-0.5 rounded border-[#D7CCE9] text-[#65558F]"
+                    />
+                    <span>
+                      <strong>Consent Confirmation:</strong> I confirm this contact&apos;s details are
+                      saved solely for my personal, user-initiated calling. MindCare AI will keep
+                      this private from therapists and will not auto-contact them.
+                    </span>
+                  </label>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" disabled={savingContact}>
+                      <Save className="h-4 w-4" />
+                      <span>
+                        {savingContact
+                          ? 'Saving...'
+                          : editingContactId
+                          ? 'Update Contact'
+                          : 'Save Emergency Contact'}
+                      </span>
+                    </Button>
+                    {editingContactId && (
+                      <Button type="button" variant="outline" onClick={resetContactForm}>
+                        Cancel Edit
+                      </Button>
+                    )}
+                  </div>
+                </form>
+              </Card>
+
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-[#222629]">
+                  Saved Emergency Contacts ({contacts.length})
+                </h3>
+                {contacts.length === 0 ? (
+                  <EmptyState
+                    icon={Phone}
+                    title="No emergency contacts saved yet"
+                    description="Add a trusted family member, friend, or guardian above for quick personal access."
+                  />
+                ) : (
+                  contacts.map((c) => {
+                    const cleanPrimary = `${c.country_code}${c.primary_phone}`.replace(/[\s()-]/g, '');
+                    const cleanAlt = c.alternative_phone
+                      ? `${c.country_code}${c.alternative_phone}`.replace(/[\s()-]/g, '')
+                      : null;
+                    return (
+                      <Card key={c.id} padding="p-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-semibold text-[#222629]">{c.name}</p>
+                              <Badge tone="lavender">{c.relationship}</Badge>
+                              <Badge tone="sage">Private · Hidden from Therapists</Badge>
+                            </div>
+                            <p className="text-xs text-[#5A626A]">
+                              Primary: <strong className="text-[#222629]">{c.country_code} {c.primary_phone}</strong>
+                              {c.alternative_phone && (
+                                <>
+                                  {' · '}Alt:{' '}
+                                  <strong className="text-[#222629]">
+                                    {c.country_code} {c.alternative_phone}
+                                  </strong>
+                                </>
+                              )}
+                            </p>
+                            {c.notes && <p className="text-xs text-[#5A626A] italic">{c.notes}</p>}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <a
+                              href={`tel:${cleanPrimary}`}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#446554] hover:bg-[#375345] text-white text-xs font-semibold transition-colors"
+                            >
+                              <PhoneCall className="h-3.5 w-3.5" />
+                              <span>Call Primary</span>
+                            </a>
+                            {cleanAlt && (
+                              <a
+                                href={`tel:${cleanAlt}`}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F0F5F2] hover:bg-[#DFEAE3] text-[#375345] border border-[#C3D8CB] text-xs font-semibold transition-colors"
+                              >
+                                <PhoneCall className="h-3.5 w-3.5" />
+                                <span>Call Alt</span>
+                              </a>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleEditContact(c)}
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                              <span>Edit</span>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDeleteContact(c.id)}
+                              className="text-rose-700 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })
+                )}
+              </div>
             </div>
           )}
 

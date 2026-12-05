@@ -5,9 +5,13 @@ import {
   ArrowRight,
   Calendar,
   ClipboardCheck,
+  FileText,
+  Headphones,
   MessageCircleHeart,
+  PlaySquare,
   Smile,
   Sparkles,
+  Stethoscope,
 } from 'lucide-react';
 import {
   Area,
@@ -246,6 +250,59 @@ export default function Dashboard() {
                 </div>
               )}
             </Card>
+          </div>
+
+          {/* Quick Access to Well-Being & Care Tools */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              {
+                to: '/relaxation',
+                title: 'Relaxation & Sleep',
+                desc: 'Calming rain, ocean, piano, guided breathing & sleep timers.',
+                icon: Headphones,
+                tone: 'bg-[#F0F5F2] text-[#446554]',
+              },
+              {
+                to: '/videos',
+                title: 'Explore Videos',
+                desc: 'Curated & contextual self-help and CBT educational videos.',
+                icon: PlaySquare,
+                tone: 'bg-[#F5F3FC] text-[#65558F]',
+              },
+              {
+                to: '/therapist',
+                title: 'My Therapist',
+                desc: 'Discover verified therapists, connect, message, or call.',
+                icon: Stethoscope,
+                tone: 'bg-[#F0F5F2] text-[#446554]',
+              },
+              {
+                to: '/reports',
+                title: 'Prepare My Therapy Report',
+                desc: 'Preview, customize, and export a PDF summary for therapy.',
+                icon: FileText,
+                tone: 'bg-[#F5F3FC] text-[#65558F]',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link key={item.to} to={item.to} className="block group">
+                  <Card className="h-full hover:border-[#65558F]/50 transition-colors" padding="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${item.tone}`}>
+                        <Icon className="h-4.5 w-4.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#222629] group-hover:text-[#65558F] transition-colors">
+                          {item.title}
+                        </p>
+                        <p className="text-xs text-[#5A626A] mt-0.5 leading-snug">{item.desc}</p>
+                      </div>
+                    </div>
+                  </Card>
+                </Link>
+              );
+            })}
           </div>
 
           {/* Chart & Recent Activity */}

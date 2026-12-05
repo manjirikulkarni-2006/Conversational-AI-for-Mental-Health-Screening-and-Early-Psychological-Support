@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { HeartPulse, Lock, Mail, User, ArrowRight } from 'lucide-react';
+import { HeartPulse, Lock, Mail, User, ArrowRight, Stethoscope } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getErrorMessage } from '../services/api';
@@ -12,6 +12,11 @@ export default function Register() {
     email: '',
     password: '',
     confirm_password: '',
+    role: 'user',
+    qualifications: '',
+    specializations: '',
+    license_number: '',
+    issuing_authority: '',
     privacy_consent: false,
     memory_enabled: false,
   });
@@ -50,16 +55,27 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      await register({
+      const payload = {
         full_name: form.full_name.trim(),
         email: form.email.trim(),
         password: form.password,
         confirm_password: form.confirm_password,
+        role: form.role,
         privacy_consent: form.privacy_consent,
-        memory_enabled: form.memory_enabled,
-      });
+        memory_enabled: form.role === 'user' ? form.memory_enabled : false,
+      };
+      if (form.role === 'therapist') {
+        payload.qualifications = form.qualifications.trim() || undefined;
+        payload.license_number = form.license_number.trim() || undefined;
+        payload.issuing_authority = form.issuing_authority.trim() || undefined;
+        payload.specializations = form.specializations
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
+      const createdUser = await register(payload);
       showToast('Account created! Welcome to MindCare AI.', 'success');
-      navigate('/dashboard');
+      navigate(createdUser?.role === 'therapist' ? '/therapist-dashboard' : '/dashboard');
     } catch (err) {
       setError(getErrorMessage(err, 'Registration failed. Please review your details.'));
     } finally {
@@ -87,6 +103,38 @@ export default function Register() {
                 {error}
               </div>
             )}
+
+            <div>
+              <label className="block text-sm font-medium text-[#222629] mb-1.5">
+                Account Type
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setForm((p) => ({ ...p, role: 'user' }))}
+                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-medium cursor-pointer transition-colors ${
+                    form.role === 'user'
+                      ? 'bg-[#F5F3FC] border-[#65558F] text-[#4C3E73]'
+                      : 'bg-[#FAF9F6] border-[#E5E1D8] text-[#5A626A]'
+                  }`}
+                >
+                  <User className="h-4 w-4" />
+                  <span>Seeking Support</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm((p) => ({ ...p, role: 'therapist' }))}
+                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-medium cursor-pointer transition-colors ${
+                    form.role === 'therapist'
+                      ? 'bg-[#F0F5F2] border-[#446554] text-[#375345]'
+                      : 'bg-[#FAF9F6] border-[#E5E1D8] text-[#5A626A]'
+                  }`}
+                >
+                  <Stethoscope className="h-4 w-4" />
+                  <span>Therapist</span>
+                </button>
+              </div>
+            </div>
 
             <div>
               <label htmlFor="full_name" className="block text-sm font-medium text-[#222629] mb-1.5">
@@ -166,6 +214,44 @@ export default function Register() {
                 </div>
               </div>
             </div>
+
+            {form.role === 'therapist' && (
+              <div className="p-4 rounded-xl bg-[#F0F5F2]/60 border border-[#C3D8CB] space-y-3">
+                <p className="text-xs font-semibold text-[#375345]">
+                  Therapist Credentials (can also be completed in Professional Profile)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    value={form.qualifications}
+                    onChange={handleChange('qualifications')}
+                    placeholder="Qualifications (e.g., M.A. Clinical Psychology)"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E5E1D8] bg-white text-xs sm:text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={form.specializations}
+                    onChange={handleChange('specializations')}
+                    placeholder="Specializations (comma-separated)"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E5E1D8] bg-white text-xs sm:text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={form.license_number}
+                    onChange={handleChange('license_number')}
+                    placeholder="License / Registration No. (optional)"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E5E1D8] bg-white text-xs sm:text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={form.issuing_authority}
+                    onChange={handleChange('issuing_authority')}
+                    placeholder="Issuing Council / Authority (optional)"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E5E1D8] bg-white text-xs sm:text-sm"
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="space-y-3 pt-1">
               <label className="flex items-start gap-2.5 text-xs text-[#222629] cursor-pointer p-3 rounded-xl bg-[#FAF9F6] border border-[#E5E1D8]">

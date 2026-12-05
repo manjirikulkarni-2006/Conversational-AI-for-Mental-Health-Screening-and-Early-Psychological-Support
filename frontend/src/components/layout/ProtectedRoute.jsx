@@ -3,7 +3,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { LoadingSpinner } from '../common/UI';
 
-export function ProtectedRoute() {
+export function ProtectedRoute({ allowedRoles = null }) {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -16,6 +16,16 @@ export function ProtectedRoute() {
 
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  const userRole = user.role || 'user';
+  if (allowedRoles && !allowedRoles.includes(userRole)) {
+    return (
+      <Navigate
+        to={userRole === 'therapist' ? '/therapist-dashboard' : '/dashboard'}
+        replace
+      />
+    );
   }
 
   return <Outlet />;

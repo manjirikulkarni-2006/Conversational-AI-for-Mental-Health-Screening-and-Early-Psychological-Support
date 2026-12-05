@@ -104,3 +104,23 @@ def get_current_user(
             detail="User not found or inactive.",
         )
     return user
+
+
+def require_therapist(current_user: User = Depends(get_current_user)) -> User:
+    """Ensure the authenticated user has a therapist account."""
+    if getattr(current_user, "role", "user") != "therapist":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Therapist account access required.",
+        )
+    return current_user
+
+
+def require_patient(current_user: User = Depends(get_current_user)) -> User:
+    """Ensure the authenticated user is a standard support user (non-therapist)."""
+    if getattr(current_user, "role", "user") != "user":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This action is reserved for standard user accounts.",
+        )
+    return current_user

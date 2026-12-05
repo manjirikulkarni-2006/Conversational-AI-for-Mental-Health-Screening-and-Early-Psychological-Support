@@ -18,11 +18,19 @@ class RAGSource(BaseModel):
 
 
 class RecommendationItem(BaseModel):
-    type: str  # "exercise" | "assessment"
+    type: str  # "exercise" | "assessment" | "video"
     id: str
     title: str
     reason: str
     category: Optional[str] = None
+    video_db_id: Optional[int] = None
+    youtube_id: Optional[str] = None
+    channel_name: Optional[str] = None
+    description: Optional[str] = None
+    duration_label: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    watch_url: Optional[str] = None
+    embed_url: Optional[str] = None
 
 
 class CrisisResource(BaseModel):
