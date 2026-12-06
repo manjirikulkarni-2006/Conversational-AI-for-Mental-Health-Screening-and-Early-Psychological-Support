@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  CalendarX2,
+  CalendarDays,
   CheckCircle2,
   Clock,
   HeartHandshake,
@@ -34,7 +35,7 @@ function VerificationBadge({ status }) {
   return (
     <Badge tone="amber">
       <Clock className="h-3 w-3" />
-      <span>Verification Pending</span>
+      <span>Verification </span>
     </Badge>
   );
 }
@@ -44,6 +45,7 @@ export default function MyTherapist() {
   const [connections, setConnections] = useState([]);
   const [activeChatConnectionId, setActiveChatConnectionId] = useState(null);
   const [requestNotes, setRequestNotes] = useState({});
+  const [requestShareReport, setRequestShareReport] = useState({});
   const [requestingId, setRequestingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -79,7 +81,11 @@ export default function MyTherapist() {
   const handleRequestConnection = async (therapistId) => {
     setRequestingId(therapistId);
     try {
-      await therapistService.requestConnection(therapistId, requestNotes[therapistId] || '');
+      await therapistService.requestConnection(
+        therapistId,
+        requestNotes[therapistId] || '',
+        Boolean(requestShareReport[therapistId])
+      );
       showToast('Connection request sent to therapist.', 'success');
       await loadData();
     } catch (err) {
@@ -101,6 +107,7 @@ export default function MyTherapist() {
                 ...c,
                 share_assessments: updated.share_assessments,
                 share_mood_summary: updated.share_mood_summary,
+                share_full_report: updated.share_full_report,
               }
             : c
         )
@@ -217,18 +224,18 @@ export default function MyTherapist() {
                           )}
                         </div>
 
-                        {/* Honest Appointment Scheduling Unavailable Notice */}
-                        <div className="rounded-xl bg-[#FAF9F6] border border-[#E5E1D8] p-3 flex items-start gap-2 text-[11px] text-[#5A626A]">
-                          <CalendarX2 className="h-4 w-4 text-[#65558F] shrink-0 mt-0.5" />
-                          <span>
-                            <strong>Appointments:</strong> Online appointment booking is not
-                            configured in this application. Please use{' '}
-                            <strong>Message Therapist</strong>
-                            {t.share_contact_number && t.professional_phone
-                              ? ' or Call Therapist'
-                              : ''}{' '}
-                            to coordinate sessions.
+                        {/* Appointment Slot Booking Shortcut */}
+                        <div className="rounded-xl bg-[#F0F5F2]/70 border border-[#C3D8CB] p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#222629]">
+                          <span className="flex items-center gap-2">
+                            <CalendarDays className="h-4 w-4 text-[#446554] shrink-0" />
+                            <span>Schedule or manage an appointment slot with {t.full_name}.</span>
                           </span>
+                          <Link to={`/appointments?therapist=${t.therapist_id}`}>
+                            <Button size="sm" variant="sage">
+                              <CalendarDays className="h-3.5 w-3.5" />
+                              <span>Book Slot</span>
+                            </Button>
+                          </Link>
                         </div>
 
                         {/* Explicit Patient Consent Controls */}
@@ -282,6 +289,29 @@ export default function MyTherapist() {
                               }`}
                             >
                               {conn.share_mood_summary ? 'Shared' : 'Private'}
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="text-[#222629]">
+                              Share full Mental Health Screening Report &amp; PDF
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleConsent(
+                                  conn,
+                                  'share_full_report',
+                                  !conn.share_full_report
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
+                                conn.share_full_report
+                                  ? 'bg-[#65558F] text-white'
+                                  : 'bg-[#E5E1D8] text-[#4C535A]'
+                              }`}
+                            >
+                              {conn.share_full_report ? 'Shared' : 'Private'}
                             </button>
                           </div>
                         </div>
@@ -452,6 +482,23 @@ export default function MyTherapist() {
                               placeholder="Optional short note about what support you're looking for"
                               className="w-full rounded-xl border border-[#E5E1D8] bg-[#FAF9F6] px-3 py-2 text-xs"
                             />
+                            <label className="flex items-start gap-2 text-[11px] text-[#5A626A] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(requestShareReport[t.therapist_id])}
+                                onChange={(e) =>
+                                  setRequestShareReport((p) => ({
+                                    ...p,
+                                    [t.therapist_id]: e.target.checked,
+                                  }))
+                                }
+                                className="mt-0.5 rounded border-[#D7CCE9] text-[#65558F]"
+                              />
+                              <span>
+                                Authorize sharing my automated Mental Health Screening Report &amp;
+                                PDF once connected
+                              </span>
+                            </label>
                             <Button
                               size="sm"
                               disabled={requestingId === t.therapist_id}

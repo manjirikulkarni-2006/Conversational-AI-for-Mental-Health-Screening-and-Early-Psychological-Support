@@ -10,10 +10,11 @@ export const therapistService = {
     const { data } = await api.get('/therapists/connections/my');
     return data;
   },
-  requestConnection: async (therapist_id, request_note = '') => {
+  requestConnection: async (therapist_id, request_note = '', share_full_report = false) => {
     const { data } = await api.post('/therapists/connections/request', {
       therapist_id,
       request_note: request_note || null,
+      share_full_report: Boolean(share_full_report),
     });
     return data;
   },

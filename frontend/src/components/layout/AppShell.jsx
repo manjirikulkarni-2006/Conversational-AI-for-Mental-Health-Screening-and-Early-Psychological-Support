@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -29,11 +30,13 @@ const USER_NAV_ITEMS = [
   { to: '/exercises', label: 'CBT Exercises', icon: Sparkles },
   { to: '/progress', label: 'My Progress', icon: Activity },
   { to: '/my-therapist', label: 'My Therapist', icon: HeartHandshake, showUnread: true },
+  { to: '/appointments', label: 'Appointments', icon: CalendarDays },
   { to: '/profile', label: 'My Profile', icon: User },
 ];
 
 const THERAPIST_NAV_ITEMS = [
   { to: '/therapist/dashboard', label: 'Overview', icon: LayoutDashboard },
+  { to: '/therapist/appointments', label: 'Appointments', icon: CalendarDays },
   { to: '/therapist/patients', label: 'My Patients', icon: Users },
   { to: '/therapist/messages', label: 'Messages', icon: MessageSquare, showUnread: true },
   { to: '/therapist/profile', label: 'Professional Profile', icon: Stethoscope },

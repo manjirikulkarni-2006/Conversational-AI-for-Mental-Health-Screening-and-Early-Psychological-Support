@@ -15,10 +15,12 @@ import ExerciseSession from './pages/ExerciseSession';
 import Progress from './pages/Progress';
 import Profile from './pages/Profile';
 import MyTherapist from './pages/MyTherapist';
+import Appointments from './pages/Appointments';
 import TherapistDashboard from './pages/TherapistDashboard';
 import TherapistPatients from './pages/TherapistPatients';
 import TherapistMessages from './pages/TherapistMessages';
 import TherapistProfile from './pages/TherapistProfile';
+import TherapistAppointments from './pages/TherapistAppointments';
 
 function RoleHomeRedirect() {
   const { user } = useAuth();
@@ -50,12 +52,14 @@ export default function App() {
               <Route path="/exercises/:exerciseId" element={<ExerciseSession />} />
               <Route path="/progress" element={<Progress />} />
               <Route path="/my-therapist" element={<MyTherapist />} />
+              <Route path="/appointments" element={<Appointments />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
 
             {/* Therapist Portal Routes */}
             <Route element={<ProtectedRoute allowedRoles={['therapist']} />}>
               <Route path="/therapist/dashboard" element={<TherapistDashboard />} />
+              <Route path="/therapist/appointments" element={<TherapistAppointments />} />
               <Route path="/therapist/patients" element={<TherapistPatients />} />
               <Route path="/therapist/messages" element={<TherapistMessages />} />
               <Route path="/therapist/profile" element={<TherapistProfile />} />

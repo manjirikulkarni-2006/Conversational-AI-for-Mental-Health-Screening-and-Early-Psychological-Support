@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     SAFETY_CLASSIFIER_MODEL: str = "martin-ha/toxic-comment-model"
     SAFETY_CLASSIFIER_THRESHOLD: float = 0.75
 
+    # Patient Mental Health Reports (Secure PDF storage)
+    REPORTS_DIR: str = str(BASE_DIR / "generated_reports")
+
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),
         env_file_encoding="utf-8",

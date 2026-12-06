@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   ClipboardCheck,
+  FileText,
   Lock,
   MessageSquare,
   ShieldCheck,
@@ -10,8 +11,11 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/common/UI';
+import { MentalHealthReportView } from '../components/reports/MentalHealthReportView';
 import { therapistService } from '../services/therapistService';
+import { reportService } from '../services/reportService';
 import { getErrorMessage } from '../services/api';
+import { useToast } from '../context/ToastContext';
 import { formatDateTime, formatDate } from '../utils/dateTime';
 export default function TherapistPatients() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -21,9 +25,14 @@ export default function TherapistPatients() {
     return cid ? Number(cid) : null;
   });
   const [details, setDetails] = useState(null);
+  const [reportEnvelope, setReportEnvelope] = useState(null);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [error, setError] = useState('');
+
+  const { showToast } = useToast();
 
   const loadPatients = async () => {
     setLoading(true);
@@ -44,16 +53,51 @@ export default function TherapistPatients() {
   const loadDetails = async (connectionId) => {
     if (!connectionId) {
       setDetails(null);
+      setReportEnvelope(null);
       return;
     }
     setLoadingDetails(true);
+    setLoadingReport(true);
     try {
-      const res = await therapistService.getPatientDetails(connectionId);
+      const [res, repRes] = await Promise.all([
+        therapistService.getPatientDetails(connectionId),
+        reportService.getTherapistPatientReport(connectionId).catch(() => null),
+      ]);
       setDetails(res);
+      setReportEnvelope(repRes);
     } catch {
       setDetails(null);
+      setReportEnvelope(null);
     } finally {
       setLoadingDetails(false);
+      setLoadingReport(false);
+    }
+  };
+
+  const handleRefreshReport = async () => {
+    if (!selectedId) return;
+    setLoadingReport(true);
+    try {
+      const repRes = await reportService.getTherapistPatientReport(selectedId);
+      setReportEnvelope(repRes);
+      showToast('Patient mental health report synced.', 'success');
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Could not refresh patient report.'), 'error');
+    } finally {
+      setLoadingReport(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!selectedId) return;
+    setDownloadingPdf(true);
+    try {
+      await reportService.downloadTherapistPatientReportPdf(selectedId);
+      showToast('Patient PDF report downloaded.', 'success');
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Could not download PDF report.'), 'error');
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -180,6 +224,43 @@ export default function TherapistPatients() {
                     <span>{details.privacy_notice}</span>
                   </div>
                 </Card>
+
+                {/* Patient Mental Health Report Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-5 w-5 text-[#65558F]" />
+                      <h3 className="text-base font-semibold text-[#222629]">
+                        Patient Mental Health Report
+                      </h3>
+                    </div>
+                    <Badge tone={reportEnvelope?.report_available ? 'sage' : 'neutral'}>
+                      {reportEnvelope?.report_available ? 'Authorized' : 'Consent Required'}
+                    </Badge>
+                  </div>
+
+                  {loadingReport ? (
+                    <LoadingSpinner label="Retrieving patient report..." />
+                  ) : reportEnvelope?.report_available && reportEnvelope?.report ? (
+                    <MentalHealthReportView
+                      report={reportEnvelope.report}
+                      onDownloadPdf={handleDownloadPdf}
+                      downloadingPdf={downloadingPdf}
+                      onRefresh={handleRefreshReport}
+                      refreshing={loadingReport}
+                    />
+                  ) : (
+                    <Card>
+                      <div className="flex items-start gap-2.5 text-xs text-[#5A626A] p-3 rounded-xl bg-[#FAF9F6] border border-[#E5E1D8]">
+                        <Lock className="h-4 w-4 text-[#65558F] shrink-0 mt-0.5" />
+                        <span>
+                          {reportEnvelope?.access_notice ||
+                            'This patient has not yet enabled sharing for their automated Mental Health Screening Report.'}
+                        </span>
+                      </div>
+                    </Card>
+                  )}
+                </div>
 
                 {/* Shared Assessments */}
                 <Card>

@@ -32,8 +32,20 @@ frontend/dist/
 *.sqlite
 *.sqlite3
 
+# Generated patient mental health PDF reports
+backend/generated_reports/
+
 # IDE and OS files
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+# All Node.js dependencies
+node_modules/
+
+# Backup files
+*.backup
+*.bak
+
+# Python virtual environments
+backend/.venv/

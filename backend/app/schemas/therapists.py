@@ -92,6 +92,7 @@ class TherapistOwnProfileResponse(BaseModel):
 class ConnectionRequestCreate(BaseModel):
     therapist_id: int = Field(..., ge=1)
     request_note: Optional[str] = Field(None, max_length=1000)
+    share_full_report: bool = False
 
     @field_validator("request_note")
     @classmethod
@@ -118,6 +119,7 @@ class ConnectionRespondRequest(BaseModel):
 class ConnectionConsentUpdate(BaseModel):
     share_assessments: Optional[bool] = None
     share_mood_summary: Optional[bool] = None
+    share_full_report: Optional[bool] = None
 
 
 class PatientConnectionItem(BaseModel):
@@ -129,6 +131,7 @@ class PatientConnectionItem(BaseModel):
     responded_at: Optional[datetime] = None
     share_assessments: bool
     share_mood_summary: bool
+    share_full_report: bool = False
     unread_count: int = 0
     last_message_at: Optional[datetime] = None
     last_message_preview: Optional[str] = None

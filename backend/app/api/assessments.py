@@ -15,6 +15,7 @@ from app.schemas.assessments import (
     AssessmentStartRequest,
     AssessmentSummaryResponse,
 )
+from app.services import report_service
 from app.services.safety_service import safety_service
 from app.services.screening_service import (
     SCREENING_DISCLAIMER,
@@ -187,6 +188,11 @@ def complete_assessment(
 
     db.commit()
     db.refresh(assessment)
+    report_service.get_or_generate_latest_report(
+        db,
+        current_user.id,
+        trigger_source="assessment_completed",
+    )
     return _build_detail_response(assessment, db)
 
 

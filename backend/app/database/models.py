@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import relationship
 
@@ -373,6 +374,7 @@ class TherapistConnection(Base):
     response_note = Column(Text, nullable=True)
     share_assessments = Column(Boolean, default=False, nullable=False)
     share_mood_summary = Column(Boolean, default=False, nullable=False)
+    share_full_report = Column(Boolean, default=False, nullable=False)
     consent_updated_at = Column(DateTime(timezone=True), nullable=True)
     requested_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     responded_at = Column(DateTime(timezone=True), nullable=True)
@@ -422,3 +424,131 @@ class AuditLog(Base):
 
 Index("ix_therapist_msg_conn_created", TherapistMessage.connection_id, TherapistMessage.created_at)
 Index("ix_therapist_msg_recipient_read", TherapistMessage.recipient_id, TherapistMessage.is_read)
+
+
+class AppointmentSlot(Base):
+    __tablename__ = "appointment_slots"
+    __table_args__ = (
+        UniqueConstraint("therapist_id", "slot_date", "start_time", name="uq_therapist_slot_start"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    therapist_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    slot_date = Column(Date, index=True, nullable=False)
+    start_time = Column(String(5), nullable=False)  # HH:MM (24h)
+    end_time = Column(String(5), nullable=False)    # HH:MM (24h)
+    session_mode = Column(String(30), default="video", nullable=False)  # video | audio | in_person
+    notes = Column(String(300), nullable=True)
+    status = Column(
+        String(20), default="available", index=True, nullable=False
+    )  # available | booked | blocked
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    therapist = relationship("User", foreign_keys=[therapist_id])
+    appointments = relationship("Appointment", back_populates="slot")
+
+
+class Appointment(Base):
+    __tablename__ = "appointments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    booking_reference = Column(String(32), unique=True, index=True, nullable=False)
+    patient_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    therapist_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    slot_id = Column(
+        Integer, ForeignKey("appointment_slots.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    appointment_date = Column(Date, index=True, nullable=False)
+    start_time = Column(String(5), nullable=False)
+    end_time = Column(String(5), nullable=False)
+    session_mode = Column(String(30), default="video", nullable=False)
+    status = Column(
+        String(20), default="booked", index=True, nullable=False
+    )  # booked | cancelled | completed
+    reason = Column(Text, nullable=True)
+    cancellation_reason = Column(Text, nullable=True)
+    cancelled_by_role = Column(String(20), nullable=True)
+    cancelled_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    booked_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    patient = relationship("User", foreign_keys=[patient_id])
+    therapist = relationship("User", foreign_keys=[therapist_id])
+    slot = relationship("AppointmentSlot", foreign_keys=[slot_id], back_populates="appointments")
+
+
+Index("ix_slot_therapist_date_status", AppointmentSlot.therapist_id, AppointmentSlot.slot_date, AppointmentSlot.status)
+Index("ix_appointment_patient_date", Appointment.patient_id, Appointment.appointment_date)
+Index("ix_appointment_therapist_date", Appointment.therapist_id, Appointment.appointment_date)
+Index(
+    "uq_active_appointment_slot",
+    Appointment.slot_id,
+    unique=True,
+    sqlite_where=text("status = 'booked' AND slot_id IS NOT NULL"),
+    postgresql_where=text("status = 'booked' AND slot_id IS NOT NULL"),
+)
+
+
+class PatientMentalHealthReport(Base):
+    __tablename__ = "patient_mental_health_reports"
+    __table_args__ = (
+        UniqueConstraint("patient_id", "version", name="uq_patient_report_version"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    patient_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    report_code = Column(String(32), unique=True, index=True, nullable=False)
+    version = Column(Integer, default=1, nullable=False)
+    trigger_source = Column(String(50), default="auto", nullable=False)
+    data_signature = Column(String(64), nullable=False)
+    report_data = Column(JSON, default=dict, nullable=False)
+    pdf_storage_path = Column(String(500), nullable=True)
+    pdf_size_bytes = Column(Integer, default=0, nullable=False)
+    generated_at = Column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    patient = relationship("User", foreign_keys=[patient_id])
+    access_logs = relationship(
+        "ReportAccessLog",
+        back_populates="report",
+        cascade="all, delete-orphan",
+    )
+
+
+class ReportAccessLog(Base):
+    __tablename__ = "report_access_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    report_id = Column(
+        Integer,
+        ForeignKey("patient_mental_health_reports.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
+    patient_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    accessor_user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    accessor_role = Column(String(20), nullable=False)
+    access_type = Column(String(40), index=True, nullable=False)  # view | download_pdf | denied
+    authorized = Column(Boolean, default=True, nullable=False)
+    details = Column(JSON, default=dict, nullable=False)
+    accessed_at = Column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
+
+    report = relationship("PatientMentalHealthReport", back_populates="access_logs")
+
+
+Index("ix_report_patient_generated", PatientMentalHealthReport.patient_id, PatientMentalHealthReport.generated_at)
+Index("ix_report_access_patient_time", ReportAccessLog.patient_id, ReportAccessLog.accessed_at)

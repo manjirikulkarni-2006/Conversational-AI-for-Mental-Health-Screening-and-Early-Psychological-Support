@@ -29,6 +29,7 @@ from app.schemas.therapists import (
     TherapistProfileUpdate,
     TherapistPublicSummary,
 )
+from app.services import report_service
 from app.services.audit_service import record_audit_log
 
 router = APIRouter(prefix="/therapists", tags=["Therapists & Connections"])
@@ -231,6 +232,7 @@ def list_my_therapist_connections(
                 responded_at=conn.responded_at,
                 share_assessments=conn.share_assessments,
                 share_mood_summary=conn.share_mood_summary,
+                share_full_report=conn.share_full_report,
                 unread_count=unread,
                 last_message_at=last_msg.created_at if last_msg else None,
                 last_message_preview=(
@@ -309,6 +311,7 @@ def request_therapist_connection(
         request_note=payload.request_note,
         share_assessments=False,
         share_mood_summary=False,
+        share_full_report=bool(payload.share_full_report),
     )
     db.add(conn)
     db.flush()
@@ -333,6 +336,7 @@ def request_therapist_connection(
         responded_at=conn.responded_at,
         share_assessments=conn.share_assessments,
         share_mood_summary=conn.share_mood_summary,
+        share_full_report=conn.share_full_report,
         unread_count=0,
         last_message_at=None,
         last_message_preview=None,
@@ -370,6 +374,8 @@ def update_connection_sharing_consent(
         conn.share_assessments = payload.share_assessments
     if payload.share_mood_summary is not None:
         conn.share_mood_summary = payload.share_mood_summary
+    if payload.share_full_report is not None:
+        conn.share_full_report = payload.share_full_report
     conn.consent_updated_at = datetime.now(timezone.utc)
 
     record_audit_log(
@@ -382,6 +388,7 @@ def update_connection_sharing_consent(
         details={
             "share_assessments": conn.share_assessments,
             "share_mood_summary": conn.share_mood_summary,
+            "share_full_report": conn.share_full_report,
         },
     )
 
@@ -391,6 +398,7 @@ def update_connection_sharing_consent(
         "connection_id": conn.id,
         "share_assessments": conn.share_assessments,
         "share_mood_summary": conn.share_mood_summary,
+        "share_full_report": conn.share_full_report,
         "consent_updated_at": conn.consent_updated_at.isoformat() if conn.consent_updated_at else None,
     }
 
@@ -520,7 +528,9 @@ def get_therapist_dashboard(
     )
 
     shared_reports_count = sum(
-        1 for c in accepted_conns if c.share_assessments or c.share_mood_summary
+        1
+        for c in accepted_conns
+        if c.share_assessments or c.share_mood_summary or c.share_full_report
     )
 
     pending_requests = []
@@ -604,6 +614,12 @@ def respond_to_connection_request(
 
     db.commit()
     db.refresh(conn)
+    if conn.status == "accepted":
+        report_service.get_or_generate_latest_report(
+            db,
+            conn.patient_id,
+            trigger_source="therapist_connection",
+        )
     return {
         "connection_id": conn.id,
         "status": conn.status,
@@ -662,7 +678,10 @@ def list_therapist_patients(
                 "unread_count": unread,
                 "share_assessments": conn.share_assessments,
                 "share_mood_summary": conn.share_mood_summary,
-                "has_shared_reports": bool(conn.share_assessments or conn.share_mood_summary),
+                "share_full_report": conn.share_full_report,
+                "has_shared_reports": bool(
+                    conn.share_assessments or conn.share_mood_summary or conn.share_full_report
+                ),
             }
         )
     return patients

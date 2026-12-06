@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  CalendarX2,
+  CalendarDays,
   Check,
   Clock,
+  Download,
   FileCheck2,
+  FileText,
+  Lock,
   MessageSquare,
   ShieldCheck,
   UserPlus,
@@ -15,12 +18,15 @@ import {
 import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/common/UI';
 import { therapistService } from '../services/therapistService';
+import { reportService } from '../services/reportService';
 import { getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
-import { formatDateTime } from '../utils/dateTime';
+import { formatDate, formatDateTime } from '../utils/dateTime';
 
 export default function TherapistDashboard() {
   const [data, setData] = useState(null);
+  const [patientReports, setPatientReports] = useState([]);
+  const [downloadingConnId, setDownloadingConnId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [respondingId, setRespondingId] = useState(null);
@@ -32,12 +38,28 @@ export default function TherapistDashboard() {
     setLoading(true);
     setError('');
     try {
-      const res = await therapistService.getDashboard();
+      const [res, reportsList] = await Promise.all([
+        therapistService.getDashboard(),
+        reportService.listTherapistPatientReports().catch(() => []),
+      ]);
       setData(res);
+      setPatientReports(reportsList || []);
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to load therapist dashboard.'));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDownloadPdf = async (connectionId) => {
+    setDownloadingConnId(connectionId);
+    try {
+      await reportService.downloadTherapistPatientReportPdf(connectionId);
+      showToast('Patient mental health report PDF downloaded.', 'success');
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Could not download patient PDF report.'), 'error');
+    } finally {
+      setDownloadingConnId(null);
     }
   };
 
@@ -104,7 +126,7 @@ export default function TherapistDashboard() {
                       <span>
                         {data.therapist.verification_status === 'rejected'
                           ? 'Verification Declined'
-                          : 'Verification Pending'}
+                          : 'Verification '}
                       </span>
                     </Badge>
                   )}
@@ -282,20 +304,137 @@ export default function TherapistDashboard() {
               )}
             </Card>
 
-            {/* Honest Unavailable State for Appointments */}
-            <Card className="h-fit">
-              <div className="flex items-center gap-2 mb-3">
-                <CalendarX2 className="h-5 w-5 text-[#65558F]" />
-                <h3 className="text-base font-semibold text-[#222629]">Upcoming Appointments</h3>
+            {/* Appointment Slot Management Shortcut */}
+            <Card className="h-fit space-y-3">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-5 w-5 text-[#65558F]" />
+                <h3 className="text-base font-semibold text-[#222629]">Appointment Slots</h3>
               </div>
-              <div className="rounded-xl bg-[#FAF9F6] border border-dashed border-[#D7CCE9] p-4 space-y-2">
-                <Badge tone="neutral">Not Configured</Badge>
-                <p className="text-xs text-[#5A626A] leading-relaxed">
-                  {data.overview.appointments_notice}
-                </p>
-              </div>
+              <p className="text-xs text-[#5A626A] leading-relaxed">
+                Publish available consultation dates and time slots, block unavailable times, and
+                review upcoming patient bookings.
+              </p>
+              <Link to="/therapist/appointments" className="block">
+                <Button size="sm" variant="secondary" className="w-full">
+                  <CalendarDays className="h-4 w-4" />
+                  <span>Manage Appointment Slots</span>
+                </Button>
+              </Link>
             </Card>
           </div>
+
+          {/* Connected Patients & Automated Mental Health Reports */}
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-semibold text-[#222629]">
+                  Connected Patients &amp; Automated Mental Health Reports
+                </h3>
+                <p className="text-xs text-[#5A626A]">
+                  Non-diagnostic screening summaries and downloadable PDF reports (visible only with
+                  explicit patient consent).
+                </p>
+              </div>
+              <Link to="/therapist/patients">
+                <Button size="sm" variant="outline">
+                  <span>Open My Patients</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </div>
+
+            {patientReports.length === 0 ? (
+              <EmptyState
+                icon={FileText}
+                title="No connected patients yet"
+                description="When you accept a patient connection request, their latest automated mental health report status will appear here."
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {patientReports.map((p) => (
+                  <div
+                    key={p.connection_id}
+                    className="p-4 rounded-xl bg-[#FAF9F6] border border-[#E5E1D8] space-y-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-[#222629]">{p.patient_name}</p>
+                        <p className="text-[11px] text-[#5A626A]">
+                          Connected {formatDate(p.connected_at)}
+                        </p>
+                      </div>
+                      {p.share_full_report ? (
+                        <Badge tone="sage">
+                          <FileCheck2 className="h-3 w-3" />
+                          <span>Report Authorized</span>
+                        </Badge>
+                      ) : (
+                        <Badge tone="neutral">
+                          <Lock className="h-3 w-3" />
+                          <span>Consent Required</span>
+                        </Badge>
+                      )}
+                    </div>
+
+                    {p.share_full_report ? (
+                      <div className="grid grid-cols-3 gap-2 text-xs">
+                        <div className="p-2 rounded-lg bg-white border border-[#E5E1D8]">
+                          <p className="text-[10px] text-[#5A626A]">PHQ-9</p>
+                          <p className="font-semibold text-[#222629]">
+                            {p.latest_phq9_score !== null && p.latest_phq9_score !== undefined
+                              ? `${p.latest_phq9_score}/27`
+                              : 'None'}
+                          </p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-[#E5E1D8]">
+                          <p className="text-[10px] text-[#5A626A]">GAD-7</p>
+                          <p className="font-semibold text-[#222629]">
+                            {p.latest_gad7_score !== null && p.latest_gad7_score !== undefined
+                              ? `${p.latest_gad7_score}/21`
+                              : 'None'}
+                          </p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-[#E5E1D8]">
+                          <p className="text-[10px] text-[#5A626A]">Mood Avg (30d)</p>
+                          <p className="font-semibold text-[#222629]">
+                            {p.recent_mood_average !== null && p.recent_mood_average !== undefined
+                              ? `${p.recent_mood_average}/10`
+                              : 'None'}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#5A626A] bg-white p-2.5 rounded-lg border border-[#E5E1D8]">
+                        Patient has not yet authorized sharing their full mental health report.
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <Link to={`/therapist/patients?connection=${p.connection_id}`}>
+                        <Button size="sm" variant="secondary">
+                          <FileText className="h-3.5 w-3.5" />
+                          <span>View Patient Profile &amp; Report</span>
+                        </Button>
+                      </Link>
+                      {p.share_full_report && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={downloadingConnId === p.connection_id}
+                          onClick={() => handleDownloadPdf(p.connection_id)}
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>
+                            {downloadingConnId === p.connection_id ? 'Downloading...' : 'PDF'}
+                          </span>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
         </div>
       )}
     </AppShell>

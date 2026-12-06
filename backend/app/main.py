@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
+    appointments,
     assessments,
     auth,
     chat,
@@ -13,6 +14,7 @@ from app.api import (
     memory,
     mood,
     progress,
+    reports,
     therapists,
     users,
 )
@@ -57,6 +59,8 @@ app.include_router(progress.router, prefix=api_prefix)
 app.include_router(memory.router, prefix=api_prefix)
 app.include_router(emergency_contacts.router, prefix=api_prefix)
 app.include_router(therapists.router, prefix=api_prefix)
+app.include_router(appointments.router, prefix=api_prefix)
+app.include_router(reports.router, prefix=api_prefix)
 
 
 @app.get(f"{api_prefix}/health")

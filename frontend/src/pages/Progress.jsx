@@ -4,7 +4,11 @@ import {
   Activity,
   Calendar,
   CheckCircle2,
+  Download,
+  FileText,
+  History,
   Plus,
+  ShieldCheck,
   Smile,
   Sparkles,
   X,
@@ -22,12 +26,14 @@ import {
 } from 'recharts';
 import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/common/UI';
+import { MentalHealthReportView } from '../components/reports/MentalHealthReportView';
 import { moodService } from '../services/moodService';
 import { progressService } from '../services/progressService';
 import { exerciseService } from '../services/exerciseService';
+import { reportService } from '../services/reportService';
 import { getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
-import { formatDate } from '../utils/dateTime';
+import { formatDate, formatDateTime } from '../utils/dateTime';
 const MOOD_OPTIONS = [
   'Calm',
   'Content',
@@ -58,6 +64,12 @@ export default function Progress() {
   const [moodHistory, setMoodHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showMoodModal, setShowMoodModal] = useState(searchParams.get('logMood') === '1');
+  const [myReport, setMyReport] = useState(null);
+  const [reportHistory, setReportHistory] = useState([]);
+  const [reportAccessLogs, setReportAccessLogs] = useState([]);
+  const [showFullReport, setShowFullReport] = useState(false);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const [moodForm, setMoodForm] = useState({
     mood_label: 'Calm',
@@ -74,14 +86,20 @@ export default function Progress() {
   const loadData = async (rangeDays = days) => {
     setLoading(true);
     try {
-      const [ov, wk, mh] = await Promise.all([
+      const [ov, wk, mh, rep, hist, logs] = await Promise.all([
         progressService.overview(rangeDays),
         progressService.weekly(),
         moodService.history(rangeDays),
+        reportService.getMyLatestReport().catch(() => null),
+        reportService.getMyReportHistory().catch(() => []),
+        reportService.getMyReportAccessLogs().catch(() => []),
       ]);
       setOverview(ov);
       setWeekly(wk);
       setMoodHistory(mh);
+      setMyReport(rep);
+      setReportHistory(hist || []);
+      setReportAccessLogs(logs || []);
     } catch (err) {
       showToast(getErrorMessage(err, 'Failed to load progress data.'), 'error');
     } finally {
@@ -143,6 +161,39 @@ export default function Progress() {
       await loadData(days);
     } catch (err) {
       showToast(getErrorMessage(err, 'Could not update activity status.'), 'error');
+    }
+  };
+
+  const handleSyncReport = async () => {
+    setLoadingReport(true);
+    try {
+      const [rep, hist, logs] = await Promise.all([
+        reportService.getMyLatestReport(),
+        reportService.getMyReportHistory(),
+        reportService.getMyReportAccessLogs(),
+      ]);
+      setMyReport(rep);
+      setReportHistory(hist || []);
+      setReportAccessLogs(logs || []);
+      showToast('Mental health report synced with latest records.', 'success');
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Could not sync mental health report.'), 'error');
+    } finally {
+      setLoadingReport(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      await reportService.downloadMyLatestReportPdf();
+      showToast('Mental health report PDF downloaded.', 'success');
+      const logs = await reportService.getMyReportAccessLogs().catch(() => []);
+      setReportAccessLogs(logs || []);
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Could not download PDF report.'), 'error');
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -579,6 +630,110 @@ export default function Progress() {
               )}
             </Card>
           </div>
+
+          {/* Automated Mental Health Screening Report & PDF */}
+          <Card className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <FileText className="h-5 w-5 text-[#65558F]" />
+                  <h3 className="text-base font-semibold text-[#222629]">
+                    Automated Mental Health Screening Report
+                  </h3>
+                  {myReport && (
+                    <Badge tone="lavender">
+                      {myReport.report_code} &middot; v{myReport.version}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-[#5A626A] mt-0.5">
+                  Automatically compiled from your actual screenings, mood check-ins, CBT
+                  exercises, and approved summaries. Non-diagnostic.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowFullReport((prev) => !prev)}
+                  disabled={!myReport}
+                >
+                  <FileText className="h-4 w-4" />
+                  <span>{showFullReport ? 'Hide Report' : 'View Full Report'}</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={handleDownloadPdf}
+                  disabled={downloadingPdf || !myReport}
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}</span>
+                </Button>
+              </div>
+            </div>
+
+            {showFullReport && myReport && (
+              <div className="pt-2">
+                <MentalHealthReportView
+                  report={myReport}
+                  onDownloadPdf={handleDownloadPdf}
+                  downloadingPdf={downloadingPdf}
+                  onRefresh={handleSyncReport}
+                  refreshing={loadingReport}
+                />
+              </div>
+            )}
+
+            {(reportHistory.length > 0 || reportAccessLogs.length > 0) && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-[#E5E1D8]">
+                <div>
+                  <p className="text-xs font-semibold text-[#222629] flex items-center gap-1.5 mb-2">
+                    <History className="h-3.5 w-3.5 text-[#65558F]" />
+                    <span>Generated Report Versions ({reportHistory.length})</span>
+                  </p>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    {reportHistory.slice(0, 6).map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E5E1D8]"
+                      >
+                        <span className="font-medium text-[#222629]">
+                          v{item.version} &middot; {item.report_code}
+                        </span>
+                        <span className="text-[11px] text-[#5A626A]">
+                          {formatDateTime(item.generated_at)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-semibold text-[#222629] flex items-center gap-1.5 mb-2">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#446554]" />
+                    <span>Recent Report Access Log ({reportAccessLogs.length})</span>
+                  </p>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    {reportAccessLogs.slice(0, 6).map((log) => (
+                      <div
+                        key={log.id}
+                        className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E5E1D8]"
+                      >
+                        <span className="text-[#222629] truncate">
+                          {log.accessor_name || log.accessor_role} &middot;{' '}
+                          {log.access_type.replace('_', ' ')}
+                        </span>
+                        <Badge tone={log.authorized ? 'sage' : 'rose'}>
+                          {log.authorized ? 'Authorized' : 'Blocked'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </Card>
         </div>
       )}
     </AppShell>

@@ -117,7 +117,6 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
                 license_number=(
                     tp.license_number.strip() if tp and tp.license_number else None
                 ),
-                verification_status="pending_verification",
                 availability=(tp.availability.strip() if tp and tp.availability else None),
                 professional_phone_country_code=phone_cc,
                 professional_phone_number=phone_num,
