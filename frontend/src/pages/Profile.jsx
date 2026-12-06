@@ -18,7 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { profileService } from '../services/profileService';
 import { getErrorMessage } from '../services/api';
-
+import { formatDateTime } from '../utils/dateTime';
 export default function Profile() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') || 'profile';
@@ -386,7 +386,7 @@ export default function Profile() {
                               </Badge>
                             ))}
                             <span className="text-[11px] text-[#5A626A]">
-                              Updated {new Date(mem.updated_at).toLocaleString()}
+                              Updated {formatDateTime(mem.updated_at)}
                             </span>
                           </div>
                         </div>

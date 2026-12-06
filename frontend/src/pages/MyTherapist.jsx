@@ -18,7 +18,7 @@ import { TherapistChatPanel } from '../components/common/TherapistChatPanel';
 import { therapistService } from '../services/therapistService';
 import { getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
-
+import { formatDate } from '../utils/dateTime';
 function VerificationBadge({ status }) {
   if (status === 'verified') {
     return (
@@ -348,7 +348,7 @@ export default function MyTherapist() {
                       </p>
                     )}
                     <p className="mt-2 text-[11px] text-[#5A626A]">
-                      Requested {new Date(conn.requested_at).toLocaleDateString()}
+                      Requested {formatDate(conn.requested_at)}
                     </p>
                   </Card>
                 ))}

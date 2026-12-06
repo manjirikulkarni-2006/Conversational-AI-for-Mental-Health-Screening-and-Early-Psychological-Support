@@ -12,7 +12,7 @@ import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/common/UI';
 import { therapistService } from '../services/therapistService';
 import { getErrorMessage } from '../services/api';
-
+import { formatDateTime, formatDate } from '../utils/dateTime';
 export default function TherapistPatients() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [patients, setPatients] = useState([]);
@@ -112,11 +112,10 @@ export default function TherapistPatients() {
                     key={p.connection_id}
                     type="button"
                     onClick={() => handleSelectPatient(p.connection_id)}
-                    className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${
-                      active
+                    className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${active
                         ? 'bg-[#F5F3FC] border-[#65558F]'
                         : 'bg-[#FAF9F6] border-[#E5E1D8] hover:bg-white'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-[#222629] truncate">
@@ -136,8 +135,8 @@ export default function TherapistPatients() {
                     </div>
                     <p className="text-[11px] text-[#5A626A] mt-1.5">
                       {p.last_message_at
-                        ? `Last message: ${new Date(p.last_message_at).toLocaleString()}`
-                        : `Connected ${new Date(p.connected_at).toLocaleDateString()}`}
+                        ? `Last message: ${formatDateTime(p.last_message_at)}`
+                        : `Connected ${formatDate(p.connected_at)}`}
                     </p>
                   </button>
                 );
@@ -159,7 +158,7 @@ export default function TherapistPatients() {
                         {details.patient.full_name}
                       </h2>
                       <p className="text-xs text-[#5A626A] mt-0.5">
-                        Connected since {new Date(details.patient.connected_at).toLocaleDateString()}
+                        Connected since {formatDate(details.patient.connected_at)}
                       </p>
                     </div>
                     <Link to={`/therapist/messages?connection=${details.connection_id}`}>
@@ -220,9 +219,7 @@ export default function TherapistPatients() {
                             </p>
                             <p className="text-[11px] text-[#5A626A]">
                               Completed{' '}
-                              {a.completed_at
-                                ? new Date(a.completed_at).toLocaleString()
-                                : 'Recently'}
+                              {a.completed_at ? formatDateTime(a.completed_at) : 'Recently'}
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -276,7 +273,7 @@ export default function TherapistPatients() {
                             <div>
                               <span className="font-semibold text-[#222629]">{m.mood_label}</span>
                               <p className="text-[11px] text-[#5A626A]">
-                                {new Date(m.recorded_at).toLocaleDateString()}
+                                {formatDate(m.recorded_at)}
                               </p>
                             </div>
                             <Badge tone="sage">{m.mood_score}/10</Badge>

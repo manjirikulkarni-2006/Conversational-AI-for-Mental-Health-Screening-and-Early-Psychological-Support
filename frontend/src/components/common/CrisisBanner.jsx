@@ -1,5 +1,5 @@
-import React from 'react';
-import { PhoneCall, ShieldAlert, HeartHandshake } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, Copy, PhoneCall, ShieldAlert, HeartHandshake } from 'lucide-react';
 
 const DEFAULT_RESOURCES = [
   {
@@ -24,7 +24,18 @@ export function CrisisBanner({
   message,
   resources = DEFAULT_RESOURCES,
 }) {
+  const [copiedContact, setCopiedContact] = useState(null);
   const list = resources && resources.length > 0 ? resources : DEFAULT_RESOURCES;
+
+  const handleCopy = async (contact) => {
+    try {
+      await navigator.clipboard.writeText(contact);
+      setCopiedContact(contact);
+      setTimeout(() => setCopiedContact((prev) => (prev === contact ? null : prev)), 2000);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
+  };
 
   return (
     <div
@@ -59,12 +70,32 @@ export function CrisisBanner({
                   <p className="mt-1 text-sm font-semibold text-[#222629]">{res.name}</p>
                   <p className="mt-0.5 text-xs text-[#5A626A] leading-snug">{res.description}</p>
                 </div>
-                <a
-                  href={`tel:${res.contact}`}
-                  className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-bold text-rose-700 hover:text-rose-800"
-                >
-                  <span>Call {res.contact}</span>
-                </a>
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <a
+                    href={`tel:${res.contact}`}
+                    className="inline-flex items-center gap-1.5 text-sm font-bold text-rose-700 hover:text-rose-800"
+                  >
+                    <span>Call {res.contact}</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(res.contact)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-[11px] font-medium text-rose-800 cursor-pointer"
+                    aria-label={`Copy ${res.contact}`}
+                  >
+                    {copiedContact === res.contact ? (
+                      <>
+                        <Check className="h-3 w-3" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

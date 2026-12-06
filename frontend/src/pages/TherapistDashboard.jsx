@@ -17,6 +17,7 @@ import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/c
 import { therapistService } from '../services/therapistService';
 import { getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { formatDateTime } from '../utils/dateTime';
 
 export default function TherapistDashboard() {
   const [data, setData] = useState(null);
@@ -233,7 +234,7 @@ export default function TherapistDashboard() {
                         <div>
                           <p className="text-sm font-semibold text-[#222629]">{req.patient_name}</p>
                           <p className="text-[11px] text-[#5A626A]">
-                            Requested {new Date(req.requested_at).toLocaleString()}
+                            Requested {formatDateTime(req.requested_at)}
                           </p>
                         </div>
                         <Badge tone="amber">Pending</Badge>

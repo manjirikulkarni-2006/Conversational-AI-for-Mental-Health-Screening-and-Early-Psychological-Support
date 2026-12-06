@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -10,17 +10,19 @@ import {
   MessageSquarePlus,
   RefreshCw,
   Send,
+  ShieldAlert,
   Sparkles,
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/common/UI';
-import { CrisisBanner } from '../components/common/CrisisBanner';
+import { CrisisSupportPanel } from '../components/common/CrisisSupportPanel';
 import { chatService } from '../services/chatService';
+import { emergencyContactService } from '../services/emergencyContactService';
 import { getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
-
+import { formatDateTime } from '../utils/dateTime';
 function SourceReferences({ sources }) {
   const [open, setOpen] = useState(false);
   if (!sources || sources.length === 0) return null;
@@ -105,9 +107,47 @@ export default function Chat() {
   const [sending, setSending] = useState(false);
   const [lastFailedPrompt, setLastFailedPrompt] = useState('');
   const [chatError, setChatError] = useState('');
+  const [emergencyContacts, setEmergencyContacts] = useState([]);
+  const [loadingContacts, setLoadingContacts] = useState(false);
+  const [contactsLoaded, setContactsLoaded] = useState(false);
 
   const bottomRef = useRef(null);
   const { showToast } = useToast();
+
+  const safetyMessages = useMemo(
+    () => messages.filter((m) => m.role === 'safety' || m.is_safety_triggered),
+    [messages]
+  );
+  const hasSafetyActive = safetyMessages.length > 0;
+  const latestSafetyMessageId = hasSafetyActive
+    ? safetyMessages[safetyMessages.length - 1].id
+    : null;
+
+  const loadEmergencyContacts = useCallback(async () => {
+    setLoadingContacts(true);
+    try {
+      const data = await emergencyContactService.list();
+      setEmergencyContacts(data.contacts || []);
+      setContactsLoaded(true);
+    } catch {
+      // Do not block crisis support if emergency contacts fail to fetch
+      setEmergencyContacts([]);
+    } finally {
+      setLoadingContacts(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (hasSafetyActive && !contactsLoaded && !loadingContacts) {
+      loadEmergencyContacts();
+    }
+  }, [hasSafetyActive, contactsLoaded, loadingContacts, loadEmergencyContacts]);
+
+  const handleSafetyCheckinUpdated = (updatedMessage) => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === updatedMessage.id ? updatedMessage : m))
+    );
+  };
 
   const loadConversations = async () => {
     setLoadingConvs(true);
@@ -279,11 +319,10 @@ export default function Chat() {
                   <div
                     key={conv.id}
                     onClick={() => handleSelectConversation(conv.id)}
-                    className={`group flex items-start justify-between gap-2 p-2.5 rounded-xl cursor-pointer transition-colors border ${
-                      selected
+                    className={`group flex items-start justify-between gap-2 p-2.5 rounded-xl cursor-pointer transition-colors border ${selected
                         ? 'bg-[#F5F3FC] border-[#D7CCE9]'
                         : 'bg-transparent border-transparent hover:bg-[#FAF9F6]'
-                    }`}
+                      }`}
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold text-[#222629] truncate">{conv.title}</p>
@@ -340,13 +379,19 @@ export default function Chat() {
               </div>
             ) : (
               messages.map((msg) => {
+                console.log('Original timestamp:', msg.created_at);
+                console.log('IST timestamp:', formatDateTime(msg.created_at));
                 if (msg.role === 'safety' || msg.is_safety_triggered) {
                   return (
                     <div key={msg.id} className="my-2">
-                      <CrisisBanner
-                        title="Safety Support Priority Activated"
-                        message={msg.content}
-                        resources={msg.safety_metadata?.resources}
+                      <CrisisSupportPanel
+                        conversationId={activeConversationId}
+                        message={msg}
+                        isLatestSafety={msg.id === latestSafetyMessageId}
+                        contacts={emergencyContacts}
+                        contactsLoading={loadingContacts}
+                        onContactsUpdated={loadEmergencyContacts}
+                        onCheckinUpdated={handleSafetyCheckinUpdated}
                       />
                     </div>
                   );
@@ -365,23 +410,23 @@ export default function Chat() {
                     )}
 
                     <div
-                      className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                        isUser
+                      className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${isUser
                           ? 'bg-[#65558F] text-white rounded-tr-sm shadow-sm'
                           : 'bg-[#FAF9F6] border border-[#E5E1D8] text-[#222629] rounded-tl-sm'
-                      }`}
+                        }`}
                     >
                       <p className="whitespace-pre-line">{msg.content}</p>
                       {!isUser && <SourceReferences sources={msg.sources} />}
                       {!isUser && <RecommendationCards recommendations={msg.recommendations} />}
                       <div
-                        className={`mt-1.5 text-[10px] ${
-                          isUser ? 'text-white/75 text-right' : 'text-[#5A626A]'
-                        }`}
+                        className={`mt-1.5 text-[10px] ${isUser ? 'text-white/75 text-right' : 'text-[#5A626A]'
+                          }`}
                       >
-                        {new Date(msg.created_at).toLocaleTimeString([], {
+                        {new Date(msg.created_at).toLocaleTimeString('en-IN', {
+                          timeZone: 'Asia/Kolkata',
                           hour: '2-digit',
                           minute: '2-digit',
+                          hour12: true,
                         })}
                         {!isUser && msg.model_used && ` · ${msg.model_used}`}
                       </div>
@@ -438,6 +483,19 @@ export default function Chat() {
 
           {/* Input Box */}
           <div className="border-t border-[#E5E1D8] bg-white p-3 sm:p-4">
+            {hasSafetyActive && (
+              <div className="mb-2.5 rounded-xl bg-rose-50/90 border border-rose-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-900">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="h-3.5 w-3.5 text-rose-700 shrink-0" />
+                  <span>
+                    Safety-focused support is active. You can continue talking below anytime.
+                  </span>
+                </div>
+                <span className="font-semibold">
+                  Tele-MANAS: 14416 · Emergency: 112
+                </span>
+              </div>
+            )}
             <div className="flex items-end gap-2.5">
               <textarea
                 rows={2}

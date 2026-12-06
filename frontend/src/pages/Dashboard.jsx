@@ -23,7 +23,7 @@ import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/common/UI';
 import { progressService } from '../services/progressService';
 import { getErrorMessage } from '../services/api';
-
+import { formatDateTime } from '../utils/dateTime';
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -369,7 +369,7 @@ export default function Dashboard() {
                         {item.title}
                       </p>
                       <p className="text-[11px] text-[#5A626A] mt-0.5">
-                        {new Date(item.timestamp).toLocaleString()}
+                        {formatDateTime(item.timestamp)}
                       </p>
                     </Link>
                   ))}

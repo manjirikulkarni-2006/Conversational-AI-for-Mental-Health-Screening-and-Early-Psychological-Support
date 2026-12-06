@@ -27,7 +27,7 @@ import { progressService } from '../services/progressService';
 import { exerciseService } from '../services/exerciseService';
 import { getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
-
+import { formatDate } from '../utils/dateTime';
 const MOOD_OPTIONS = [
   'Calm',
   'Content',
@@ -553,7 +553,7 @@ export default function Progress() {
                           )}
                         </div>
                         <span className="text-[11px] text-[#5A626A]">
-                          {new Date(m.recorded_at).toLocaleDateString()}
+                          {formatDate(m.recorded_at)}
                         </span>
                       </div>
                       {m.journal_text && (

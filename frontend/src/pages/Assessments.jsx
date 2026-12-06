@@ -13,7 +13,7 @@ import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/c
 import { assessmentService } from '../services/assessmentService';
 import { getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
-
+import { formatDateTime } from '../utils/dateTime';
 export default function Assessments() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -163,11 +163,10 @@ export default function Assessments() {
                   >
                     <div className="flex items-start gap-3">
                       <div
-                        className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
-                          isDone
+                        className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${isDone
                             ? 'bg-[#F0F5F2] text-[#446554]'
                             : 'bg-amber-50 text-amber-700'
-                        }`}
+                          }`}
                       >
                         {isDone ? (
                           <CheckCircle2 className="h-4.5 w-4.5" />
@@ -196,8 +195,8 @@ export default function Assessments() {
                         </div>
                         <p className="text-xs text-[#5A626A] mt-1">
                           {isDone && item.completed_at
-                            ? `Completed ${new Date(item.completed_at).toLocaleString()}`
-                            : `Started ${new Date(item.started_at).toLocaleString()}`}
+                            ? `Completed ${formatDateTime(item.completed_at)}`
+                            : `Started ${formatDateTime(item.started_at)}`}
                         </p>
                       </div>
                     </div>

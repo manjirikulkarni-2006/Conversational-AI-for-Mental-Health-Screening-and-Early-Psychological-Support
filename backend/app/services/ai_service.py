@@ -269,7 +269,28 @@ class AIService:
         db.refresh(user_msg)
 
         # 2. SAFETY FIRST (before RAG and LLM)
-        safety_result: SafetyResult = safety_service.evaluate_message(cleaned_text)
+        last_safety_msg = (
+            db.query(Message)
+            .filter(
+                Message.conversation_id == conversation.id,
+                Message.user_id == user.id,
+                Message.is_safety_triggered.is_(True),
+            )
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .first()
+        )
+        prior_safety_active = last_safety_msg is not None
+        prior_checkin_status = (
+            (last_safety_msg.safety_metadata or {}).get("checkin_status")
+            if last_safety_msg is not None
+            else None
+        )
+
+        safety_result: SafetyResult = safety_service.evaluate_message(
+            cleaned_text,
+            safety_mode_active=prior_safety_active,
+            checkin_status=prior_checkin_status,
+        )
         if safety_result.triggered:
             safety_msg = Message(
                 conversation_id=conversation.id,

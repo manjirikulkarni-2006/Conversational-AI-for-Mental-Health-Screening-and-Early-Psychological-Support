@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -32,6 +32,11 @@ class CrisisResource(BaseModel):
     region: str = "India"
 
 
+class SafetyCheckinOption(BaseModel):
+    id: str
+    label: str
+
+
 class SafetyInfo(BaseModel):
     triggered: bool
     level: str = "none"  # none | moderate | high | critical
@@ -39,6 +44,18 @@ class SafetyInfo(BaseModel):
     resources: List[CrisisResource] = []
     classifier_used: bool = False
     classifier_score: Optional[float] = None
+    safety_mode_active: bool = False
+    is_followup: bool = False
+    checkin_question: Optional[str] = None
+    checkin_options: List[SafetyCheckinOption] = []
+    checkin_status: Optional[str] = None
+    checkin_guidance: Optional[str] = None
+    prepared_contact_message: Optional[str] = None
+
+
+class SafetyCheckinRequest(BaseModel):
+    checkin_status: Literal["safe", "unsure", "immediate_danger"]
+    message_id: Optional[int] = None
 
 
 class MessageResponse(BaseModel):
@@ -83,3 +100,14 @@ class ChatTurnResponse(BaseModel):
     sources: List[RAGSource] = []
     recommendations: List[RecommendationItem] = []
     llm_error: Optional[str] = None
+
+
+class SafetyCheckinResponse(BaseModel):
+    conversation_id: int
+    message: MessageResponse
+    checkin_status: str
+    checkin_label: str
+    status_label: str
+    guidance: str
+    safety_mode_active: bool = True
+    resources: List[CrisisResource] = []

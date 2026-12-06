@@ -15,7 +15,7 @@ import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/c
 import { exerciseService } from '../services/exerciseService';
 import { getErrorMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
-
+import { formatDateTime } from '../utils/dateTime';
 const CATEGORY_META = {
   thought_record: { label: 'Thought Record', icon: Brain, tone: 'lavender' },
   behavioral_activation: { label: 'Behavioral Activation', icon: Footprints, tone: 'sage' },
@@ -156,7 +156,7 @@ export default function Exercises() {
                         )}
                       </div>
                       <p className="text-xs text-[#5A626A]">
-                        {new Date(session.started_at).toLocaleString()}
+                        {formatDateTime(session.started_at)}
                       </p>
                       {session.session_data && Object.keys(session.session_data).length > 0 && (
                         <div className="mt-2 text-xs text-[#4C535A] space-y-1">

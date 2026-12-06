@@ -16,7 +16,7 @@ import { therapistService } from '../../services/therapistService';
 import { getErrorMessage } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-
+import { formatDateTime } from '../../utils/dateTime';
 export function TherapistChatPanel({
   connectionId,
   participantLabel,
@@ -180,12 +180,7 @@ export function TherapistChatPanel({
                   >
                     <Clock className="h-2.5 w-2.5" />
                     <span>
-                      {new Date(msg.created_at).toLocaleString([], {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                      {formatDateTime(msg.created_at)}
                     </span>
                     {isMine &&
                       (msg.is_read ? (

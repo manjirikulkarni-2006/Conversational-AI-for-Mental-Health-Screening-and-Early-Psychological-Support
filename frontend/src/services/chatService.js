@@ -20,4 +20,11 @@ export const chatService = {
     const { data } = await api.delete(`/chat/conversations/${id}`);
     return data;
   },
+  submitSafetyCheckin: async (conversationId, checkinStatus, messageId = null) => {
+    const { data } = await api.post(`/chat/conversations/${conversationId}/safety-checkin`, {
+      checkin_status: checkinStatus,
+      message_id: messageId,
+    });
+    return data;
+  },
 };
