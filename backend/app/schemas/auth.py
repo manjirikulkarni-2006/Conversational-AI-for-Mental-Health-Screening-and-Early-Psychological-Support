@@ -1,7 +1,20 @@
 from datetime import datetime
-from typing import Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.schemas.emergency_contacts import EmergencyContactCreate
+
+
+class TherapistSetupInput(BaseModel):
+    qualifications: str = Field("", max_length=300)
+    specializations: List[str] = Field(default_factory=list)
+    professional_description: str = Field("", max_length=2000)
+    license_number: Optional[str] = Field(None, max_length=100)
+    availability: Optional[str] = Field(None, max_length=300)
+    professional_phone_country_code: Optional[str] = Field(None, max_length=10)
+    professional_phone_number: Optional[str] = Field(None, max_length=25)
+    share_contact_number: bool = False
 
 
 class UserRegisterRequest(BaseModel):
@@ -11,6 +24,9 @@ class UserRegisterRequest(BaseModel):
     confirm_password: str = Field(..., min_length=8, max_length=128)
     privacy_consent: bool
     memory_enabled: bool = False
+    role: Literal["user", "therapist"] = "user"
+    emergency_contact: Optional[EmergencyContactCreate] = None
+    therapist_profile: Optional[TherapistSetupInput] = None
 
     @field_validator("full_name")
     @classmethod
@@ -45,6 +61,7 @@ class UserResponse(BaseModel):
     id: int
     full_name: str
     email: EmailStr
+    role: str = "user"
     is_active: bool
     created_at: datetime
 

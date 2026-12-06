@@ -12,6 +12,8 @@ from app.database.models import (
     Conversation,
     ConversationMemory,
     MoodEntry,
+    TherapistConnection,
+    EmergencyContact,
     User,
     UserConsentSetting,
     UserPreference,
@@ -273,6 +275,21 @@ def export_user_data(
             }
             for mem in memories
         ],
+        "emergency_contacts": [
+            {
+                "id": ec.id,
+                "full_name": ec.full_name,
+                "relationship": ec.contact_relationship,
+                "country_code": ec.country_code,
+                "mobile_number": ec.mobile_number,
+                "alt_country_code": ec.alt_country_code,
+                "alt_mobile_number": ec.alt_mobile_number,
+                "is_primary": ec.is_primary,
+                "authorization_confirmed": ec.authorization_confirmed,
+                "created_at": ec.created_at.isoformat(),
+            }
+            for ec in db.query(EmergencyContact).filter(EmergencyContact.user_id == current_user.id).order_by(EmergencyContact.created_at.asc()).all()
+        ],
         "conversations": [
             {
                 "id": c.id,
@@ -300,6 +317,10 @@ def delete_account(
     db: Session = Depends(get_db),
 ):
     """Permanently delete the authenticated user and all associated records."""
+    db.query(TherapistConnection).filter(
+        (TherapistConnection.patient_id == current_user.id)
+        | (TherapistConnection.therapist_id == current_user.id)
+    ).delete(synchronize_session=False)
     db.delete(current_user)
     db.commit()
     return {"message": "Your account and all associated data have been permanently deleted."}

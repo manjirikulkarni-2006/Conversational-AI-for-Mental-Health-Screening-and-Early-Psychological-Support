@@ -10,13 +10,20 @@ from app.core.security import (
     verify_password,
 )
 from app.database.database import get_db
-from app.database.models import User, UserConsentSetting, UserPreference
+from app.database.models import (
+    EmergencyContact,
+    TherapistProfile,
+    User,
+    UserConsentSetting,
+    UserPreference,
+)
 from app.schemas.auth import (
     TokenResponse,
     UserLoginRequest,
     UserRegisterRequest,
     UserResponse,
 )
+from app.schemas.emergency_contacts import normalize_country_code, normalize_phone_number
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -35,6 +42,7 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
         full_name=payload.full_name,
         email=normalized_email,
         hashed_password=hash_password(payload.password),
+        role=payload.role,
         is_active=True,
     )
     db.add(user)
@@ -45,12 +53,79 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
         user_id=user.id,
         privacy_consent=payload.privacy_consent,
         privacy_consent_at=datetime.now(timezone.utc),
-        memory_enabled=payload.memory_enabled,
+        memory_enabled=payload.memory_enabled if payload.role == "user" else False,
         allow_mood_context=True,
         allow_assessment_context=True,
     )
     db.add(prefs)
     db.add(consent)
+
+    if payload.role == "user" and payload.emergency_contact is not None:
+        ec = payload.emergency_contact
+        db.add(
+            EmergencyContact(
+                user_id=user.id,
+                full_name=ec.full_name,
+                contact_relationship=ec.relationship,
+                country_code=ec.country_code,
+                mobile_number=ec.mobile_number,
+                alt_country_code=ec.alt_country_code,
+                alt_mobile_number=ec.alt_mobile_number,
+                authorization_confirmed=ec.authorization_confirmed,
+                authorization_confirmed_at=datetime.now(timezone.utc),
+                is_primary=True,
+            )
+        )
+
+    if payload.role == "therapist":
+        tp = payload.therapist_profile
+        phone_num = None
+        phone_cc = None
+        share_phone = False
+        if tp and tp.professional_phone_number:
+            try:
+                phone_num = normalize_phone_number(
+                    tp.professional_phone_number, "Professional contact number"
+                )
+                phone_cc = normalize_country_code(tp.professional_phone_country_code or "+91")
+                share_phone = bool(tp.share_contact_number and phone_num)
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=str(exc),
+                ) from exc
+        elif tp and tp.share_contact_number:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Please provide a professional contact number before sharing it.",
+            )
+
+        db.add(
+            TherapistProfile(
+                user_id=user.id,
+                qualifications=(tp.qualifications.strip() if tp and tp.qualifications else ""),
+                specializations=(
+                    [s.strip() for s in tp.specializations if s and s.strip()][:15]
+                    if tp and tp.specializations
+                    else []
+                ),
+                professional_description=(
+                    tp.professional_description.strip()
+                    if tp and tp.professional_description
+                    else ""
+                ),
+                license_number=(
+                    tp.license_number.strip() if tp and tp.license_number else None
+                ),
+                verification_status="pending_verification",
+                availability=(tp.availability.strip() if tp and tp.availability else None),
+                professional_phone_country_code=phone_cc,
+                professional_phone_number=phone_num,
+                share_contact_number=share_phone,
+                is_accepting_patients=True,
+            )
+        )
+
     db.commit()
     db.refresh(user)
 

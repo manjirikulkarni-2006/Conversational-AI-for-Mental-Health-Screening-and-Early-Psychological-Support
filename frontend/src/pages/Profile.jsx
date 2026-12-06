@@ -4,6 +4,7 @@ import {
   Brain,
   Download,
   Lock,
+  PhoneCall,
   Plus,
   Save,
   Shield,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, EmptyState, LoadingSpinner } from '../components/common/UI';
+import { EmergencyContactManager } from '../components/common/EmergencyContactManager';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { profileService } from '../services/profileService';
@@ -158,6 +160,7 @@ export default function Profile() {
           <div className="flex flex-wrap gap-2">
             {[
               { id: 'profile', label: 'Profile Details', icon: User },
+              { id: 'emergency', label: 'Emergency Contact', icon: PhoneCall },
               { id: 'privacy', label: 'Privacy & Preferences', icon: Shield },
               { id: 'memory', label: 'Conversation Memory', icon: Brain },
             ].map((item) => {
@@ -251,6 +254,8 @@ export default function Profile() {
               </Card>
             </div>
           )}
+
+          {tab === 'emergency' && <EmergencyContactManager />}
 
           {tab === 'privacy' && prefs && (
             <Card>

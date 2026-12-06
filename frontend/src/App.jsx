@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 
@@ -14,6 +14,22 @@ import Exercises from './pages/Exercises';
 import ExerciseSession from './pages/ExerciseSession';
 import Progress from './pages/Progress';
 import Profile from './pages/Profile';
+import MyTherapist from './pages/MyTherapist';
+import TherapistDashboard from './pages/TherapistDashboard';
+import TherapistPatients from './pages/TherapistPatients';
+import TherapistMessages from './pages/TherapistMessages';
+import TherapistProfile from './pages/TherapistProfile';
+
+function RoleHomeRedirect() {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  return (
+    <Navigate
+      to={user.role === 'therapist' ? '/therapist/dashboard' : '/dashboard'}
+      replace
+    />
+  );
+}
 
 export default function App() {
   return (
@@ -24,7 +40,8 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
 
-            <Route element={<ProtectedRoute />}>
+            {/* Standard User Routes */}
+            <Route element={<ProtectedRoute allowedRoles={['user']} />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/chat" element={<Chat />} />
               <Route path="/assessments" element={<Assessments />} />
@@ -32,11 +49,20 @@ export default function App() {
               <Route path="/exercises" element={<Exercises />} />
               <Route path="/exercises/:exerciseId" element={<ExerciseSession />} />
               <Route path="/progress" element={<Progress />} />
+              <Route path="/my-therapist" element={<MyTherapist />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
 
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            {/* Therapist Portal Routes */}
+            <Route element={<ProtectedRoute allowedRoles={['therapist']} />}>
+              <Route path="/therapist/dashboard" element={<TherapistDashboard />} />
+              <Route path="/therapist/patients" element={<TherapistPatients />} />
+              <Route path="/therapist/messages" element={<TherapistMessages />} />
+              <Route path="/therapist/profile" element={<TherapistProfile />} />
+            </Route>
+
+            <Route path="/" element={<RoleHomeRedirect />} />
+            <Route path="*" element={<RoleHomeRedirect />} />
           </Routes>
         </BrowserRouter>
       </ToastProvider>

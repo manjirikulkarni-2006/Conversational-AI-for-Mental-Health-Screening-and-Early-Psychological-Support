@@ -29,6 +29,7 @@ class User(Base):
     full_name = Column(String(150), nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
+    role = Column(String(20), default="user", nullable=False, index=True)  # user | therapist
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
@@ -78,6 +79,20 @@ class User(Base):
     exercise_feedback = relationship(
         "ExerciseFeedback",
         back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+
+    emergency_contacts = relationship(
+        "EmergencyContact",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="EmergencyContact.is_primary.desc(), EmergencyContact.created_at.desc()",
+    )
+    therapist_profile = relationship(
+        "TherapistProfile",
+        back_populates="user",
+        uselist=False,
         cascade="all, delete-orphan",
     )
 
@@ -298,3 +313,112 @@ class ExerciseFeedback(Base):
 
 Index("ix_mood_user_recorded", MoodEntry.user_id, MoodEntry.recorded_at)
 Index("ix_assessment_user_type", Assessment.user_id, Assessment.assessment_type)
+
+
+
+class EmergencyContact(Base):
+    __tablename__ = "emergency_contacts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    full_name = Column(String(150), nullable=False)
+    contact_relationship = Column(String(80), nullable=False)
+    country_code = Column(String(10), nullable=False)
+    mobile_number = Column(String(25), nullable=False)
+    alt_country_code = Column(String(10), nullable=True)
+    alt_mobile_number = Column(String(25), nullable=True)
+    authorization_confirmed = Column(Boolean, default=True, nullable=False)
+    authorization_confirmed_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    is_primary = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="emergency_contacts")
+
+
+class TherapistProfile(Base):
+    __tablename__ = "therapist_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    qualifications = Column(String(300), default="", nullable=False)
+    specializations = Column(JSON, default=list, nullable=False)
+    professional_description = Column(Text, default="", nullable=False)
+    license_number = Column(String(100), nullable=True)
+    verification_status = Column(
+        String(30), default="pending_verification", nullable=False
+    )  # pending_verification | verified | rejected
+    availability = Column(String(300), nullable=True)
+    professional_phone_country_code = Column(String(10), nullable=True)
+    professional_phone_number = Column(String(25), nullable=True)
+    share_contact_number = Column(Boolean, default=False, nullable=False)
+    is_accepting_patients = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="therapist_profile")
+
+
+class TherapistConnection(Base):
+    __tablename__ = "therapist_connections"
+    __table_args__ = (
+        UniqueConstraint("patient_id", "therapist_id", name="uq_patient_therapist"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    patient_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    therapist_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    status = Column(String(20), default="pending", index=True, nullable=False)  # pending | accepted | rejected
+    request_note = Column(Text, nullable=True)
+    response_note = Column(Text, nullable=True)
+    share_assessments = Column(Boolean, default=False, nullable=False)
+    share_mood_summary = Column(Boolean, default=False, nullable=False)
+    consent_updated_at = Column(DateTime(timezone=True), nullable=True)
+    requested_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    responded_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    patient = relationship("User", foreign_keys=[patient_id])
+    therapist = relationship("User", foreign_keys=[therapist_id])
+    messages = relationship(
+        "TherapistMessage",
+        back_populates="connection",
+        cascade="all, delete-orphan",
+        order_by="TherapistMessage.created_at",
+    )
+
+
+class TherapistMessage(Base):
+    __tablename__ = "therapist_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    connection_id = Column(
+        Integer, ForeignKey("therapist_connections.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    sender_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    recipient_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    content = Column(Text, nullable=False)
+    is_read = Column(Boolean, default=False, index=True, nullable=False)
+    read_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
+
+    connection = relationship("TherapistConnection", back_populates="messages")
+    sender = relationship("User", foreign_keys=[sender_id])
+    recipient = relationship("User", foreign_keys=[recipient_id])
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+    target_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+    action = Column(String(80), index=True, nullable=False)
+    resource_type = Column(String(50), nullable=False)
+    resource_id = Column(Integer, nullable=True)
+    details = Column(JSON, default=dict, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
+
+
+Index("ix_therapist_msg_conn_created", TherapistMessage.connection_id, TherapistMessage.created_at)
+Index("ix_therapist_msg_recipient_read", TherapistMessage.recipient_id, TherapistMessage.is_read)

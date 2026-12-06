@@ -8,10 +8,12 @@ from app.api import (
     auth,
     chat,
     dashboard,
+    emergency_contacts,
     exercises,
     memory,
     mood,
     progress,
+    therapists,
     users,
 )
 from app.core.config import get_settings
@@ -53,6 +55,8 @@ app.include_router(exercises.router, prefix=api_prefix)
 app.include_router(mood.router, prefix=api_prefix)
 app.include_router(progress.router, prefix=api_prefix)
 app.include_router(memory.router, prefix=api_prefix)
+app.include_router(emergency_contacts.router, prefix=api_prefix)
+app.include_router(therapists.router, prefix=api_prefix)
 
 
 @app.get(f"{api_prefix}/health")

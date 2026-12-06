@@ -30,7 +30,9 @@ def get_db():
 
 
 def init_db():
-    """Create all database tables if they do not exist."""
+    """Create missing database tables and apply safe additive migrations."""
     from app.database import models  # noqa: F401
+    from app.database.migrations import run_migrations
 
     Base.metadata.create_all(bind=engine)
+    run_migrations(engine)

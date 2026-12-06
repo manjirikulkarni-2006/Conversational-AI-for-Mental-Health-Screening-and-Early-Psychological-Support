@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Calendar,
   ClipboardCheck,
+  HeartHandshake,
   MessageCircleHeart,
   Smile,
   Sparkles,
@@ -249,6 +250,48 @@ export default function Dashboard() {
           </div>
 
           {/* Chart & Recent Activity */}
+          <Card className="bg-white/95 border-[#D7CCE9]/80">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="h-10 w-10 rounded-xl bg-[#F5F3FC] text-[#65558F] flex items-center justify-center shrink-0">
+                  <HeartHandshake className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-semibold text-[#222629]">My Therapist</h3>
+                    {data.therapist_overview?.unread_messages_count > 0 && (
+                      <Badge tone="lavender">
+                        {data.therapist_overview.unread_messages_count} unread message
+                        {data.therapist_overview.unread_messages_count > 1 ? 's' : ''}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#5A626A] mt-0.5">
+                    {data.therapist_overview?.primary_therapist
+                      ? `Connected with ${data.therapist_overview.primary_therapist.full_name}.`
+                      : data.therapist_overview?.pending_count > 0
+                        ? `You have ${data.therapist_overview.pending_count} pending therapist connection request(s).`
+                        : 'Browse registered therapists, request a connection, and manage private care messaging.'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <Link to="/my-therapist">
+                  <Button size="sm" variant="secondary">
+                    <span>
+                      {data.therapist_overview?.primary_therapist ? 'Open Therapist Care' : 'Explore Therapists'}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+                <Link to="/profile?tab=emergency">
+                  <Button size="sm" variant="outline">
+                    Emergency Contact
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </Card>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <Card className="lg:col-span-2">
               <div className="flex items-center justify-between mb-4">

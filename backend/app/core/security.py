@@ -104,3 +104,24 @@ def get_current_user(
             detail="User not found or inactive.",
         )
     return user
+
+
+
+def get_current_patient_user(current_user: User = Depends(get_current_user)) -> User:
+    """Restrict access to standard user/patient accounts."""
+    if current_user.role != "user":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This action is available only to standard user accounts.",
+        )
+    return current_user
+
+
+def get_current_therapist_user(current_user: User = Depends(get_current_user)) -> User:
+    """Restrict access to therapist accounts."""
+    if current_user.role != "therapist":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Therapist account access is required for this endpoint.",
+        )
+    return current_user

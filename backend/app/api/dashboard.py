@@ -11,10 +11,46 @@ from app.database.models import (
     CBTExerciseSession,
     Conversation,
     MoodEntry,
+    TherapistConnection,
+    TherapistMessage,
     User,
 )
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+
+
+def _build_therapist_overview(db: Session, user_id: int) -> Dict[str, Any]:
+    conns = (
+        db.query(TherapistConnection)
+        .filter(TherapistConnection.patient_id == user_id)
+        .order_by(TherapistConnection.updated_at.desc())
+        .all()
+    )
+    accepted = [c for c in conns if c.status == "accepted"]
+    pending = [c for c in conns if c.status == "pending"]
+    unread_count = (
+        db.query(TherapistMessage)
+        .filter(
+            TherapistMessage.recipient_id == user_id,
+            TherapistMessage.is_read.is_(False),
+        )
+        .count()
+    )
+    primary_therapist = None
+    if accepted:
+        t_user = db.query(User).filter(User.id == accepted[0].therapist_id).first()
+        if t_user:
+            primary_therapist = {
+                "connection_id": accepted[0].id,
+                "therapist_id": t_user.id,
+                "full_name": t_user.full_name,
+            }
+    return {
+        "connected_count": len(accepted),
+        "pending_count": len(pending),
+        "unread_messages_count": unread_count,
+        "primary_therapist": primary_therapist,
+    }
 
 
 @router.get("")
@@ -227,4 +263,5 @@ def get_dashboard(
             ],
         },
         "recent_activity": activities[:10],
+        "therapist_overview": _build_therapist_overview(db, current_user.id),
     }
